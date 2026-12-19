@@ -12,8 +12,11 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Frse-Xite/xitefit/releases/latest">
-    <img src="https://img.shields.io/badge/Download_APK-GitHub_Releases-38bdf8?style=for-the-badge&logo=android&logoColor=ffffff&labelColor=0b1126" alt="Download APK" />
+  <a href="https://github.com/Frse-Xite/xitefit/releases/download/v1.0.0-beta.1/XiteFit-v1.0.0-beta.1-release.apk">
+    <img src="https://img.shields.io/badge/Download_APK_v1.0.0--beta.1-Direct_Download_(3.1_MB)-38bdf8?style=for-the-badge&logo=android&logoColor=ffffff&labelColor=0b1126" alt="Direct Download APK" />
+  </a>
+  <a href="https://github.com/Frse-Xite/xitefit/releases/tag/v1.0.0-beta.1">
+    <img src="https://img.shields.io/badge/Beta_Batch_1-Release_Notes-818cf8?style=for-the-badge&logo=github&logoColor=ffffff&labelColor=0b1126" alt="Release Notes" />
   </a>
 </p>
 
@@ -42,7 +45,10 @@
 
 ## Distribusi & Build Otomatis (GitHub Actions)
 
-Seluruh proses *build* dan penandatanganan APK rilis (`v1/v2/v3` + `zipalign`) dijalankan otomatis oleh **GitHub Actions** setiap kali tag versi baru diterbitkan di repositori ini. Unduh versi APK terbaru langsung melalui halaman [GitHub Releases](https://github.com/Frse-Xite/xitefit/releases).
+Seluruh proses *build* dan penandatanganan APK rilis (`v1/v2/v3` + `zipalign`) dijalankan otomatis oleh **GitHub Actions** setiap kali tag versi baru diterbitkan di repositori ini.
+
+- **Direct Download APK (Beta Batch 1):** [XiteFit-v1.0.0-beta.1-release.apk](https://github.com/Frse-Xite/xitefit/releases/download/v1.0.0-beta.1/XiteFit-v1.0.0-beta.1-release.apk)
+- **Semua Versi & Changelog:** [GitHub Releases](https://github.com/Frse-Xite/xitefit/releases)
 
 ---
 
