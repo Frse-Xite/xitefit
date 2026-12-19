@@ -5,7 +5,6 @@ import {
   DailyRecord,
   DailyTargets,
   HealthState,
-  JournalNote,
   MealEntry,
   NotificationSettings,
   SleepLog,
@@ -16,22 +15,7 @@ import {
 } from '../types/health';
 import { formatDurationHM, formatNumberID, getDateKey } from '../utils/calculations';
 
-const STORAGE_KEY = 'xitefit_health_state_v4';
-const CLOUD_BACKUP_KEY = 'xitefit_google_cloud_mirror_v4';
-
-function makeGoogleAvatarSvg(initials: string): string {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
-    <defs>
-      <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0%" stop-color="#38bdf8"/>
-        <stop offset="100%" stop-color="#6366f1"/>
-      </linearGradient>
-    </defs>
-    <rect width="128" height="128" rx="64" fill="url(#g)"/>
-    <text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" fill="#ffffff" font-family="system-ui,sans-serif" font-size="48" font-weight="700">${initials}</text>
-  </svg>`;
-  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
-}
+const STORAGE_KEY = 'xitefit_local_state_v5';
 
 function getInitialBrowserPermission(): NotificationSettings['browserPermission'] {
   if (typeof window === 'undefined' || !('Notification' in window)) return 'unsupported';
@@ -168,16 +152,6 @@ function createInitialState(): HealthState {
           proteinG: 22,
           fatG: 14,
           time: '07:20',
-        },
-        {
-          id: 'm-d1-2',
-          name: 'Salmon Panggang & Quinoa',
-          category: 'Makan Siang',
-          calories: 620,
-          carbsG: 48,
-          proteinG: 44,
-          fatG: 24,
-          time: '13:00',
         },
       ],
       workouts: [
@@ -375,8 +349,11 @@ function createInitialState(): HealthState {
   };
 
   return {
+    onboardingDone: false,
+    motionSensorActive: true,
     profile: {
-      name: 'Pengguna',
+      name: 'Pengguna XiteFit',
+      avatarUrl: null,
       age: 26,
       gender: 'male',
       heightCm: 173,
@@ -398,25 +375,14 @@ function createInitialState(): HealthState {
     },
     records,
     weightHistory: [
-      { id: 'wh1', date: getDateKey(-28), weightKg: 71.2, heightCm: 173, waistCm: 82, note: 'Mulai program' },
-      { id: 'wh2', date: getDateKey(-21), weightKg: 70.4, heightCm: 173, waistCm: 81.2 },
-      { id: 'wh3', date: getDateKey(-14), weightKg: 69.8, heightCm: 173, waistCm: 80.5 },
-      { id: 'wh4', date: getDateKey(-7), weightKg: 69.1, heightCm: 173, waistCm: 79.8 },
-      { id: 'wh5', date: today, weightKg: 68.5, heightCm: 173, waistCm: 79.0, note: 'Progres stabil' },
+      { id: 'wh1', date: getDateKey(-28), weightKg: 71.2, heightCm: 173, note: 'Mulai program' },
+      { id: 'wh2', date: getDateKey(-21), weightKg: 70.4, heightCm: 173 },
+      { id: 'wh3', date: getDateKey(-14), weightKg: 69.8, heightCm: 173 },
+      { id: 'wh4', date: getDateKey(-7), weightKg: 69.1, heightCm: 173 },
+      { id: 'wh5', date: today, weightKg: 68.5, heightCm: 173, note: 'Progres stabil' },
     ],
     habits: defaultHabits,
     selectedDate: today,
-    account: {
-      isSignedIn: false,
-      email: '',
-      displayName: '',
-      googlePhotoUrl: null,
-      customPhotoUrl: null,
-      photoSource: 'google',
-      autoSync: true,
-      lastSyncedAt: null,
-      syncStatus: 'idle',
-    },
     notifications: {
       goalAlertsEnabled: true,
       midnightSummaryEnabled: true,
@@ -460,16 +426,6 @@ function createInitialState(): HealthState {
       flowLevel: 'Tidak Ada',
       note: 'Kondisi tubuh bugar, tidur teratur',
     },
-    journalNotes: [
-      {
-        id: 'jn1',
-        date: today,
-        time: '07:15',
-        title: 'Refleksi Pagi',
-        category: 'Catatan',
-        detail: 'Bangun tidur terasa lebih segar setelah menjaga jam tidur di bawah 23:00.',
-      },
-    ],
   };
 }
 
@@ -477,12 +433,11 @@ interface HealthContextValue {
   state: HealthState;
   currentRecord: DailyRecord;
   availableDates: string[];
-  activeAvatarUrl: string | null;
   toasts: AppToast[];
   dismissToast: (id: string) => void;
   pushToast: (title: string, message: string, kind?: AppToast['kind']) => void;
+  completeOnboarding: (grantPermissions: boolean) => Promise<void>;
   setSelectedDate: (date: string) => void;
-  addSteps: (steps: number) => void;
   addWater: (ml: number) => void;
   updateSleep: (sleep: SleepLog) => void;
   addMeal: (meal: Omit<MealEntry, 'id'>) => void;
@@ -493,16 +448,10 @@ interface HealthContextValue {
   toggleHabit: (habitId: string) => void;
   updateTargets: (targets: Partial<DailyTargets>) => void;
   updateProfile: (profile: Partial<UserProfile>) => void;
-  logBodyMeasurement: (weightKg: number, heightCm: number, waistCm?: number, note?: string) => void;
-  deleteWeightLog: (id: string) => void;
-  signInWithGoogle: (emailInput?: string, nameInput?: string, photoUrl?: string) => void;
-  signOutGoogle: () => void;
-  syncNowWithGoogle: () => void;
   setCustomAvatar: (dataUrl: string) => void;
-  useGoogleAvatar: () => void;
+  logBodyMeasurement: (weightKg: number, heightCm: number, note?: string) => void;
+  deleteWeightLog: (id: string) => void;
   updateNotificationSettings: (patch: Partial<NotificationSettings>) => void;
-  requestBrowserNotificationPermission: () => Promise<void>;
-  triggerMidnightSummary: () => void;
   // Wearable
   connectBluetoothWearable: () => Promise<void>;
   connectSimulatedWearable: (deviceName: string, deviceType: WearableState['deviceType']) => void;
@@ -516,10 +465,6 @@ interface HealthContextValue {
   startGpsDrivingSensor: () => void;
   // Cycle Tracking
   updateCycle: (patch: Partial<CycleTrackingState>) => void;
-  // Journal
-  addJournalNote: (note: Omit<JournalNote, 'id' | 'date' | 'time'>) => void;
-  removeJournalNote: (id: string) => void;
-  resetDemoData: () => void;
 }
 
 const HealthContext = createContext<HealthContextValue | null>(null);
@@ -543,6 +488,7 @@ export const HealthProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [toasts, setToasts] = useState<AppToast[]>([]);
   const notifiedGoalsRef = useRef<Set<string>>(new Set());
   const gpsWatchIdRef = useRef<number | null>(null);
+  const lastStepTimestampRef = useRef<number>(0);
 
   const dismissToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
@@ -569,27 +515,64 @@ export const HealthProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     [],
   );
 
-  // Persist to localStorage & auto-sync to Google Cloud mirror
+  // Persist locally
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      if (state.account.isSignedIn && state.account.autoSync) {
-        localStorage.setItem(
-          `${CLOUD_BACKUP_KEY}_${state.account.email}`,
-          JSON.stringify({ syncedAt: new Date().toISOString(), data: state }),
-        );
-      }
     } catch {
       // ignore quota
     }
   }, [state]);
 
-  // Auto-detect already-paired Bluetooth wearable via Web Bluetooth getDevices()
+  // Automatic DeviceMotion Accelerometer Step Counter (pauses during Driving Mode)
   useEffect(() => {
-    if (!state.account.isSignedIn || state.wearable.connected) return;
+    if (!state.onboardingDone || !state.motionSensorActive) return;
+
+    const handleMotion = (event: DeviceMotionEvent) => {
+      const acc = event.accelerationIncludingGravity;
+      if (!acc || acc.x == null || acc.y == null || acc.z == null) return;
+      const magnitude = Math.sqrt(acc.x * acc.x + acc.y * acc.y + acc.z * acc.z);
+      const now = Date.now();
+      // Step peak detection threshold (> 11.8 m/s^2) with 380ms cadence debounce
+      if (magnitude > 11.8 && now - lastStepTimestampRef.current > 380) {
+        lastStepTimestampRef.current = now;
+        setState((prev) => {
+          if (prev.driving.isDriving) return prev;
+          const key = getDateKey(0);
+          const rec = prev.records[key];
+          if (!rec) return prev;
+          const nextSteps = rec.steps + 1;
+          const strideKm = (prev.profile.heightCm * 0.415) / 100000;
+          const hour = new Date().getHours();
+          const nextHourly = [...rec.hourlyActivity];
+          nextHourly[hour] = Math.min(100, Math.max(4, (nextHourly[hour] ?? 8) + 1));
+          return {
+            ...prev,
+            records: {
+              ...prev.records,
+              [key]: {
+                ...rec,
+                steps: nextSteps,
+                distanceKm: Number((rec.distanceKm + strideKm).toFixed(2)),
+                activeCalories: Math.round(nextSteps * 0.04),
+                hourlyActivity: nextHourly,
+              },
+            },
+          };
+        });
+      }
+    };
+
+    window.addEventListener('devicemotion', handleMotion);
+    return () => window.removeEventListener('devicemotion', handleMotion);
+  }, [state.onboardingDone, state.motionSensorActive]);
+
+  // Auto-detect paired Bluetooth wearable via Web Bluetooth getDevices()
+  useEffect(() => {
+    if (!state.onboardingDone || state.wearable.connected) return;
     const nav = navigator as Navigator & {
       bluetooth?: {
-        getDevices?: () => Promise<Array<{ name?: string; gatt?: { connected?: boolean } }>>;
+        getDevices?: () => Promise<Array<{ name?: string }>>;
       };
     };
     if (!nav.bluetooth?.getDevices) return;
@@ -604,12 +587,10 @@ export const HealthProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           }));
         }
       })
-      .catch(() => {
-        // ignore unsupported permissions
-      });
-  }, [state.account.isSignedIn, state.wearable.connected]);
+      .catch(() => {});
+  }, [state.onboardingDone, state.wearable.connected]);
 
-  // Live heart-rate subtle pulse when wearable is connected (also earns Heart Pts when HR elevated)
+  // Live heart-rate subtle pulse when wearable is connected
   useEffect(() => {
     if (!state.wearable.connected) return;
     const id = window.setInterval(() => {
@@ -623,13 +604,7 @@ export const HealthProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           ...prev,
           wearable: { ...prev.wearable, liveHr: nextHr },
           records: rec
-            ? {
-                ...prev.records,
-                [key]: {
-                  ...rec,
-                  vitals: { ...rec.vitals, currentHr: nextHr },
-                },
-              }
+            ? { ...prev.records, [key]: { ...rec, vitals: { ...rec.vitals, currentHr: nextHr } } }
             : prev.records,
         };
       });
@@ -641,42 +616,57 @@ export const HealthProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const currentRecord: DailyRecord =
     state.records[state.selectedDate] ?? state.records[availableDates[0]];
 
-  const activeAvatarUrl =
-    state.account.photoSource === 'custom' && state.account.customPhotoUrl
-      ? state.account.customPhotoUrl
-      : state.account.googlePhotoUrl;
-
-  const triggerMidnightSummary = useCallback(() => {
-    const rec = state.records[state.selectedDate] ?? state.records[availableDates[0]];
-    if (!rec) return;
-    const stepPct = Math.round((rec.steps / Math.max(1, state.targets.steps)) * 100);
-    pushToast(
-      'Ringkasan Aktivitas 00:00',
-      `${formatNumberID(rec.steps)} langkah (${stepPct}%), ${rec.activeCalories} kcal, air ${formatNumberID(rec.waterMl)} ml, tidur ${formatDurationHM(rec.sleep.durationMinutes)}.`,
-      'midnight',
-    );
-  }, [state.records, state.selectedDate, state.targets.steps, availableDates, pushToast]);
-
-  // Midnight 00:00 Auto Scheduler
+  // Midnight 00:00 Auto Summary Scheduler
   useEffect(() => {
-    if (!state.notifications.midnightSummaryEnabled) return;
+    if (!state.onboardingDone || !state.notifications.midnightSummaryEnabled) return;
     const now = new Date();
     const nextMidnight = new Date(now);
     nextMidnight.setHours(24, 0, 0, 0);
     const msUntilMidnight = nextMidnight.getTime() - now.getTime();
     const timer = window.setTimeout(() => {
-      triggerMidnightSummary();
+      const rec = state.records[getDateKey(0)] ?? currentRecord;
+      const stepPct = Math.round((rec.steps / Math.max(1, state.targets.steps)) * 100);
+      pushToast(
+        'Ringkasan Aktivitas 00:00',
+        `${formatNumberID(rec.steps)} langkah (${stepPct}%), ${rec.activeCalories} kcal, air ${formatNumberID(rec.waterMl)} ml, tidur ${formatDurationHM(rec.sleep.durationMinutes)}.`,
+        'midnight',
+      );
     }, msUntilMidnight);
     return () => window.clearTimeout(timer);
-  }, [state.notifications.midnightSummaryEnabled, triggerMidnightSummary]);
+  }, [state.onboardingDone, state.notifications.midnightSummaryEnabled, state.records, state.targets.steps, currentRecord, pushToast]);
 
-  const markSyncedTimestamp = (prev: HealthState): HealthState['account'] => {
-    if (!prev.account.isSignedIn || !prev.account.autoSync) return prev.account;
-    return {
-      ...prev.account,
-      lastSyncedAt: `Tersinkron ${getNowHHMM()}`,
-      syncStatus: 'synced',
-    };
+  const completeOnboarding = async (grantPermissions: boolean) => {
+    if (grantPermissions) {
+      // Request OS Notification permission
+      if (typeof window !== 'undefined' && 'Notification' in window) {
+        try {
+          const perm = await Notification.requestPermission();
+          setState((prev) => ({
+            ...prev,
+            notifications: { ...prev.notifications, browserPermission: perm },
+          }));
+        } catch {
+          // ignore
+        }
+      }
+
+      // Request iOS/Safari DeviceMotion permission if available
+      const dm = DeviceMotionEvent as unknown as { requestPermission?: () => Promise<string> };
+      if (typeof dm?.requestPermission === 'function') {
+        try {
+          await dm.requestPermission();
+        } catch {
+          // ignore
+        }
+      }
+
+      // Request Geolocation for Driving Mode auto-detection
+      if (typeof navigator !== 'undefined' && navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(() => {}, () => {}, { timeout: 3000 });
+      }
+    }
+
+    setState((prev) => ({ ...prev, onboardingDone: true, motionSensorActive: true }));
   };
 
   const updateCurrentRecord = (updater: (rec: DailyRecord) => DailyRecord) => {
@@ -686,11 +676,7 @@ export const HealthProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       if (!existing) return prev;
       return {
         ...prev,
-        account: markSyncedTimestamp(prev),
-        records: {
-          ...prev.records,
-          [key]: updater(existing),
-        },
+        records: { ...prev.records, [key]: updater(existing) },
       };
     });
   };
@@ -699,68 +685,10 @@ export const HealthProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setState((prev) => ({ ...prev, selectedDate: date }));
   };
 
-  const addSteps = (deltaSteps: number) => {
-    if (state.driving.isDriving) {
-      pushToast(
-        'Mode Berkendara Aktif',
-        'Penghitungan langkah dijeda otomatis agar getaran kendaraan tidak tercatat sebagai langkah.',
-        'info',
-      );
-      return;
-    }
-
-    const prevSteps = currentRecord.steps;
-    const nextSteps = Math.max(0, prevSteps + deltaSteps);
-
-    updateCurrentRecord((rec) => {
-      const strideKm = (state.profile.heightCm * 0.415) / 100000;
-      const deltaKm = deltaSteps * strideKm;
-      const deltaCal = Math.round(deltaSteps * 0.04);
-      const deltaMove = Math.round(deltaSteps / 95);
-      // Heart Pts hanya dihitung bila sensor detak jantung wearable terhubung
-      const deltaPts = state.wearable.connected ? Math.max(0, Math.round(deltaSteps / 450)) : 0;
-      const hour = new Date().getHours();
-      const nextHourly = [...rec.hourlyActivity];
-      nextHourly[hour] = Math.min(
-        100,
-        Math.max(4, (nextHourly[hour] ?? 10) + Math.round(deltaSteps / 45)),
-      );
-
-      return {
-        ...rec,
-        steps: Math.max(0, rec.steps + deltaSteps),
-        distanceKm: Number(Math.max(0, rec.distanceKm + deltaKm).toFixed(2)),
-        activeCalories: Math.max(0, rec.activeCalories + deltaCal),
-        moveMinutes: Math.max(0, rec.moveMinutes + deltaMove),
-        heartPts: Math.max(0, rec.heartPts + deltaPts),
-        hourlyActivity: nextHourly,
-      };
-    });
-
-    const goalKey = `steps_${state.selectedDate}`;
-    if (
-      state.notifications.goalAlertsEnabled &&
-      prevSteps < state.targets.steps &&
-      nextSteps >= state.targets.steps &&
-      !notifiedGoalsRef.current.has(goalKey)
-    ) {
-      notifiedGoalsRef.current.add(goalKey);
-      pushToast(
-        'Target Langkah Tercapai',
-        `Selamat! Kamu telah mencapai ${formatNumberID(nextSteps)} langkah hari ini.`,
-        'goal',
-      );
-    }
-  };
-
   const addWater = (ml: number) => {
     const prevWater = currentRecord.waterMl;
     const nextWater = Math.max(0, prevWater + ml);
-
-    updateCurrentRecord((rec) => ({
-      ...rec,
-      waterMl: Math.max(0, rec.waterMl + ml),
-    }));
+    updateCurrentRecord((rec) => ({ ...rec, waterMl: Math.max(0, rec.waterMl + ml) }));
 
     const goalKey = `water_${state.selectedDate}`;
     if (
@@ -772,7 +700,7 @@ export const HealthProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       notifiedGoalsRef.current.add(goalKey);
       pushToast(
         'Target Hidrasi Tercapai',
-        `Asupan air harianmu mencapai ${formatNumberID(nextWater)} ml. Tubuh terhidrasi optimal.`,
+        `Asupan air harianmu mencapai ${formatNumberID(nextWater)} ml.`,
         'goal',
       );
     }
@@ -790,10 +718,9 @@ export const HealthProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   };
 
   const addMeal = (meal: Omit<MealEntry, 'id'>) => {
-    const newMeal: MealEntry = { ...meal, id: `meal_${Date.now()}` };
     updateCurrentRecord((rec) => ({
       ...rec,
-      meals: [newMeal, ...rec.meals],
+      meals: [{ ...meal, id: `meal_${Date.now()}` }, ...rec.meals],
     }));
   };
 
@@ -814,7 +741,7 @@ export const HealthProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         ...rec,
         workouts: [newWorkout, ...rec.workouts],
         activeCalories: rec.activeCalories + workout.caloriesBurned,
-        heartPts: rec.heartPts + workout.heartPts,
+        heartPts: state.wearable.connected ? rec.heartPts + workout.heartPts : rec.heartPts,
         moveMinutes: rec.moveMinutes + workout.durationMinutes,
         distanceKm: Number((rec.distanceKm + (workout.distanceKm ?? 0)).toFixed(2)),
         hourlyActivity: nextHourly,
@@ -861,159 +788,45 @@ export const HealthProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       );
       return {
         ...prev,
-        account: markSyncedTimestamp(prev),
         habits: nextHabits,
-        records: {
-          ...prev.records,
-          [prev.selectedDate]: { ...rec, completedHabits: nextCompleted },
-        },
+        records: { ...prev.records, [prev.selectedDate]: { ...rec, completedHabits: nextCompleted } },
       };
     });
 
     if (state.notifications.goalAlertsEnabled && !wasDone && nextCount === state.habits.length) {
-      pushToast(
-        'Semua Kebiasaan Selesai',
-        'Luar biasa! Seluruh kebiasaan sehat harianmu hari ini telah tuntas.',
-        'goal',
-      );
+      pushToast('Semua Kebiasaan Selesai', 'Seluruh kebiasaan sehat harianmu hari ini telah tuntas.', 'goal');
     }
   };
 
   const updateTargets = (targets: Partial<DailyTargets>) => {
-    setState((prev) => ({
-      ...prev,
-      account: markSyncedTimestamp(prev),
-      targets: { ...prev.targets, ...targets },
-    }));
+    setState((prev) => ({ ...prev, targets: { ...prev.targets, ...targets } }));
   };
 
   const updateProfile = (profile: Partial<UserProfile>) => {
-    setState((prev) => ({
-      ...prev,
-      account: markSyncedTimestamp(prev),
-      profile: { ...prev.profile, ...profile },
-    }));
+    setState((prev) => ({ ...prev, profile: { ...prev.profile, ...profile } }));
   };
 
-  const logBodyMeasurement = (
-    weightKg: number,
-    heightCm: number,
-    waistCm?: number,
-    note?: string,
-  ) => {
-    setState((prev) => {
-      const entry = {
-        id: `wh_${Date.now()}`,
-        date: prev.selectedDate,
-        weightKg,
-        heightCm,
-        waistCm,
-        note,
-      };
-      return {
-        ...prev,
-        account: markSyncedTimestamp(prev),
-        profile: {
-          ...prev.profile,
-          weightKg,
-          heightCm,
-          waistCm: waistCm ?? prev.profile.waistCm,
-        },
-        weightHistory: [...prev.weightHistory, entry],
-      };
-    });
+  const setCustomAvatar = (dataUrl: string) => {
+    setState((prev) => ({ ...prev, profile: { ...prev.profile, avatarUrl: dataUrl } }));
+    pushToast('Foto Profil Diperbarui', 'Foto profil baru berhasil diterapkan.', 'info');
+  };
 
-    if (state.notifications.goalAlertsEnabled && weightKg <= state.targets.targetWeightKg) {
-      pushToast(
-        'Target Berat Badan Tercapai',
-        `Berat badanmu kini ${formatNumberID(weightKg, 1)} kg sesuai target idealmu.`,
-        'goal',
-      );
-    }
+  const logBodyMeasurement = (weightKg: number, heightCm: number, note?: string) => {
+    setState((prev) => ({
+      ...prev,
+      profile: { ...prev.profile, weightKg, heightCm },
+      weightHistory: [
+        ...prev.weightHistory,
+        { id: `wh_${Date.now()}`, date: prev.selectedDate, weightKg, heightCm, note },
+      ],
+    }));
   };
 
   const deleteWeightLog = (id: string) => {
     setState((prev) => ({
       ...prev,
-      account: markSyncedTimestamp(prev),
       weightHistory: prev.weightHistory.filter((w) => w.id !== id),
     }));
-  };
-
-  const signInWithGoogle = (emailInput?: string, nameInput?: string, photoUrl?: string) => {
-    const email = (emailInput?.trim() || 'pengguna@gmail.com').toLowerCase();
-    const displayName = nameInput?.trim() || state.profile.name || 'Pengguna Google';
-    const initials = displayName
-      .split(' ')
-      .map((s) => s[0])
-      .join('')
-      .slice(0, 2)
-      .toUpperCase();
-    const googlePhotoUrl = photoUrl || makeGoogleAvatarSvg(initials || 'G');
-    const hhmm = getNowHHMM();
-
-    setState((prev) => ({
-      ...prev,
-      profile: { ...prev.profile, name: displayName },
-      account: {
-        ...prev.account,
-        isSignedIn: true,
-        email,
-        displayName,
-        googlePhotoUrl,
-        photoSource: prev.account.customPhotoUrl ? prev.account.photoSource : 'google',
-        autoSync: true,
-        lastSyncedAt: `Tersinkron ${hhmm}`,
-        syncStatus: 'synced',
-      },
-    }));
-
-    pushToast(
-      'Terhubung dengan Google',
-      `Backup otomatis aktif untuk ${email}. Data tersinkronisasi aman.`,
-      'sync',
-    );
-  };
-
-  const signOutGoogle = () => {
-    setState((prev) => ({
-      ...prev,
-      account: {
-        ...prev.account,
-        isSignedIn: false,
-        email: '',
-        googlePhotoUrl: null,
-        lastSyncedAt: null,
-        syncStatus: 'idle',
-      },
-    }));
-    pushToast('Keluar dari Akun Google', 'Sinkronisasi otomatis dijeda hingga kamu masuk kembali.', 'info');
-  };
-
-  const syncNowWithGoogle = () => {
-    if (!state.account.isSignedIn) return;
-    const hhmm = getNowHHMM();
-    setState((prev) => ({
-      ...prev,
-      account: { ...prev.account, lastSyncedAt: `Tersinkron ${hhmm}`, syncStatus: 'synced' },
-    }));
-    pushToast('Sinkronisasi Selesai', `Data kesehatan dicadangkan ke Google (${hhmm}).`, 'sync');
-  };
-
-  const setCustomAvatar = (dataUrl: string) => {
-    setState((prev) => ({
-      ...prev,
-      account: { ...prev.account, customPhotoUrl: dataUrl, photoSource: 'custom' },
-    }));
-    pushToast('Foto Profil Diperbarui', 'Foto profil kustom berhasil diterapkan.', 'info');
-  };
-
-  const useGoogleAvatar = () => {
-    setState((prev) => ({
-      ...prev,
-      account: { ...prev.account, photoSource: 'google' },
-    }));
-    pushToast('Foto Profil Google Aktif', 'Foto profil kini mengikuti akun Google kamu.', 'info');
   };
 
   const updateNotificationSettings = (patch: Partial<NotificationSettings>) => {
@@ -1023,19 +836,7 @@ export const HealthProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }));
   };
 
-  const requestBrowserNotificationPermission = async () => {
-    if (typeof window === 'undefined' || !('Notification' in window)) {
-      pushToast('Notifikasi Browser', 'Perangkat ini tidak mendukung notifikasi sistem.', 'info');
-      return;
-    }
-    const perm = await Notification.requestPermission();
-    updateNotificationSettings({ browserPermission: perm });
-    if (perm === 'granted') {
-      pushToast('Notifikasi Aktif', 'Pengingat target & ringkasan 00:00 siap dikirim.', 'goal');
-    }
-  };
-
-  // --- WEARABLE CONNECTION (Web Bluetooth + Simulated Pairing) ---
+  // --- WEARABLE ---
   const connectBluetoothWearable = async () => {
     const nav = navigator as Navigator & {
       bluetooth?: {
@@ -1046,11 +847,7 @@ export const HealthProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     };
 
     if (!nav.bluetooth) {
-      pushToast(
-        'Bluetooth Web Tidak Tersedia',
-        'Browser ini belum mendukung Web Bluetooth. Gunakan koneksi cepat perangkat di bawah.',
-        'info',
-      );
+      pushToast('Bluetooth Web Tidak Tersedia', 'Gunakan koneksi cepat perangkat di bawah.', 'info');
       return;
     }
 
@@ -1073,14 +870,13 @@ export const HealthProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           detectedPromptDevice: null,
         },
       }));
-      pushToast('Wearable Terhubung', `${deviceName} tersambung via Bluetooth untuk detak jantung & aktivitas.`, 'sync');
+      pushToast('Wearable Terhubung', `${deviceName} tersambung via Bluetooth untuk detak jantung & Heart Pts.`, 'sync');
     } catch {
       pushToast('Pencarian Dibatalkan', 'Tidak ada perangkat Bluetooth yang dipilih.', 'info');
     }
   };
 
   const connectSimulatedWearable = (deviceName: string, deviceType: WearableState['deviceType']) => {
-    const hhmm = getNowHHMM();
     setState((prev) => ({
       ...prev,
       wearable: {
@@ -1090,18 +886,11 @@ export const HealthProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         connectionMode: 'simulated',
         batteryPercent: 84,
         liveHr: 71,
-        lastSyncedAt: hhmm,
+        lastSyncedAt: getNowHHMM(),
         detectedPromptDevice: null,
       },
     }));
-    pushToast('Wearable Terhubung', `${deviceName} aktif menyinkronkan langkah, detak jantung, & tidur.`, 'sync');
-  };
-
-  const dismissDetectedWearable = () => {
-    setState((prev) => ({
-      ...prev,
-      wearable: { ...prev.wearable, detectedPromptDevice: null },
-    }));
+    pushToast('Wearable Terhubung', `${deviceName} aktif menyinkronkan detak jantung & Heart Pts.`, 'sync');
   };
 
   const disconnectWearable = () => {
@@ -1121,19 +910,17 @@ export const HealthProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const syncWearableNow = () => {
     if (!state.wearable.connected) return;
     const hhmm = getNowHHMM();
-    setState((prev) => ({
-      ...prev,
-      wearable: { ...prev.wearable, lastSyncedAt: hhmm },
-    }));
+    setState((prev) => ({ ...prev, wearable: { ...prev.wearable, lastSyncedAt: hhmm } }));
     pushToast('Sinkronisasi Wearable', `Data dari ${state.wearable.deviceName} diperbarui (${hhmm}).`, 'sync');
   };
 
-  // --- DRIVING MODE + AUTO SPEED DETECTION ---
+  const dismissDetectedWearable = () => {
+    setState((prev) => ({ ...prev, wearable: { ...prev.wearable, detectedPromptDevice: null } }));
+  };
+
+  // --- DRIVING MODE ---
   const setDrivingAutoDetect = (enabled: boolean) => {
-    setState((prev) => ({
-      ...prev,
-      driving: { ...prev.driving, autoDetectEnabled: enabled },
-    }));
+    setState((prev) => ({ ...prev, driving: { ...prev.driving, autoDetectEnabled: enabled } }));
   };
 
   const finishDrivingSession = (prev: HealthState, avgSpeed: number, autoDetected: boolean): HealthState => {
@@ -1141,16 +928,6 @@ export const HealthProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const startTime = prev.driving.startedAt ?? endTime;
     const durationMinutes = Math.max(5, Math.round(Math.random() * 18 + 8));
     const distanceKm = Number(((avgSpeed * durationMinutes) / 60).toFixed(1));
-    const newSession = {
-      id: `drv_${Date.now()}`,
-      date: prev.selectedDate,
-      startTime,
-      endTime,
-      durationMinutes,
-      avgSpeedKmh: Math.max(25, Math.round(avgSpeed)),
-      distanceKm,
-      autoDetected,
-    };
     return {
       ...prev,
       driving: {
@@ -1158,7 +935,19 @@ export const HealthProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         isDriving: false,
         currentSpeedKmh: 0,
         startedAt: null,
-        sessions: [newSession, ...prev.driving.sessions],
+        sessions: [
+          {
+            id: `drv_${Date.now()}`,
+            date: prev.selectedDate,
+            startTime,
+            endTime,
+            durationMinutes,
+            avgSpeedKmh: Math.max(25, Math.round(avgSpeed)),
+            distanceKm,
+            autoDetected,
+          },
+          ...prev.driving.sessions,
+        ],
       },
     };
   };
@@ -1166,18 +955,13 @@ export const HealthProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const toggleDrivingModeManual = () => {
     if (state.driving.isDriving) {
       setState((prev) => finishDrivingSession(prev, prev.driving.currentSpeedKmh || 36, false));
-      pushToast('Mode Berkendara Selesai', 'Perjalanan dicatat ke Jurnal. Penghitung langkah aktif kembali.', 'info');
+      pushToast('Mode Berkendara Selesai', 'Perjalanan dicatat ke Jurnal. Sensor langkah aktif kembali.', 'info');
     } else {
       setState((prev) => ({
         ...prev,
-        driving: {
-          ...prev.driving,
-          isDriving: true,
-          currentSpeedKmh: 40,
-          startedAt: getNowHHMM(),
-        },
+        driving: { ...prev.driving, isDriving: true, currentSpeedKmh: 40, startedAt: getNowHHMM() },
       }));
-      pushToast('Mode Berkendara Aktif', 'Penghitung langkah dijeda otomatis selama berkendara.', 'info');
+      pushToast('Mode Berkendara Aktif', 'Sensor langkah dijeda otomatis selama berkendara.', 'info');
     }
   };
 
@@ -1185,30 +969,18 @@ export const HealthProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     if (speedKmh >= 20 && state.driving.autoDetectEnabled && !state.driving.isDriving) {
       setState((prev) => ({
         ...prev,
-        driving: {
-          ...prev.driving,
-          isDriving: true,
-          currentSpeedKmh: speedKmh,
-          startedAt: getNowHHMM(),
-        },
+        driving: { ...prev.driving, isDriving: true, currentSpeedKmh: speedKmh, startedAt: getNowHHMM() },
       }));
       pushToast(
         'Berkendara Terdeteksi Otomatis',
-        `Kecepatan ${speedKmh} km/jam terdeteksi. Mode Berkendara aktif & langkah dijeda.`,
+        `Kecepatan ${speedKmh} km/jam terdeteksi. Mode Berkendara aktif & sensor langkah dijeda.`,
         'info',
       );
     } else if (speedKmh < 10 && state.driving.isDriving) {
       setState((prev) => finishDrivingSession(prev, prev.driving.currentSpeedKmh || 42, true));
-      pushToast(
-        'Kendaraan Berhenti',
-        'Mode Berkendara berakhir otomatis dan perjalanan tersimpan di Jurnal.',
-        'goal',
-      );
+      pushToast('Kendaraan Berhenti', 'Mode Berkendara berakhir otomatis dan tersimpan di Jurnal.', 'goal');
     } else {
-      setState((prev) => ({
-        ...prev,
-        driving: { ...prev.driving, currentSpeedKmh: speedKmh },
-      }));
+      setState((prev) => ({ ...prev, driving: { ...prev.driving, currentSpeedKmh: speedKmh } }));
     }
   };
 
@@ -1227,12 +999,11 @@ export const HealthProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
     const watchId = navigator.geolocation.watchPosition(
       (pos) => {
-        const mps = pos.coords.speed ?? 0;
-        const kmh = Math.max(0, Math.round(mps * 3.6));
+        const kmh = Math.max(0, Math.round((pos.coords.speed ?? 0) * 3.6));
         simulateDrivingSpeed(kmh);
       },
       () => {
-        pushToast('Izin Lokasi Diperlukan', 'Aktifkan GPS atau gunakan simulasi kecepatan di bawah.', 'info');
+        pushToast('Izin Lokasi Diperlukan', 'Aktifkan GPS untuk deteksi kecepatan berkendara otomatis.', 'info');
       },
       { enableHighAccuracy: true, maximumAge: 3000 },
     );
@@ -1241,42 +1012,8 @@ export const HealthProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     pushToast('Sensor Kecepatan Aktif', 'XiteFit memantau kecepatan GPS (> 20 km/jam = Mode Berkendara).', 'sync');
   };
 
-  // --- CYCLE TRACKING ---
   const updateCycle = (patch: Partial<CycleTrackingState>) => {
-    setState((prev) => ({
-      ...prev,
-      account: markSyncedTimestamp(prev),
-      cycle: { ...prev.cycle, ...patch },
-    }));
-  };
-
-  // --- JOURNAL NOTES ---
-  const addJournalNote = (note: Omit<JournalNote, 'id' | 'date' | 'time'>) => {
-    const newNote: JournalNote = {
-      ...note,
-      id: `jn_${Date.now()}`,
-      date: state.selectedDate,
-      time: getNowHHMM(),
-    };
-    setState((prev) => ({
-      ...prev,
-      account: markSyncedTimestamp(prev),
-      journalNotes: [newNote, ...prev.journalNotes],
-    }));
-    pushToast('Jurnal Tersimpan', `"${note.title}" berhasil ditambahkan ke Jurnal harian.`, 'info');
-  };
-
-  const removeJournalNote = (id: string) => {
-    setState((prev) => ({
-      ...prev,
-      journalNotes: prev.journalNotes.filter((n) => n.id !== id),
-    }));
-  };
-
-  const resetDemoData = () => {
-    notifiedGoalsRef.current.clear();
-    setState(createInitialState());
-    pushToast('Data Direset', 'Data demo XiteFit dikembalikan ke pengaturan awal.', 'info');
+    setState((prev) => ({ ...prev, cycle: { ...prev.cycle, ...patch } }));
   };
 
   return (
@@ -1285,12 +1022,11 @@ export const HealthProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         state,
         currentRecord,
         availableDates,
-        activeAvatarUrl,
         toasts,
         dismissToast,
         pushToast,
+        completeOnboarding,
         setSelectedDate,
-        addSteps,
         addWater,
         updateSleep,
         addMeal,
@@ -1301,16 +1037,10 @@ export const HealthProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         toggleHabit,
         updateTargets,
         updateProfile,
+        setCustomAvatar,
         logBodyMeasurement,
         deleteWeightLog,
-        signInWithGoogle,
-        signOutGoogle,
-        syncNowWithGoogle,
-        setCustomAvatar,
-        useGoogleAvatar,
         updateNotificationSettings,
-        requestBrowserNotificationPermission,
-        triggerMidnightSummary,
         connectBluetoothWearable,
         connectSimulatedWearable,
         disconnectWearable,
@@ -1321,9 +1051,6 @@ export const HealthProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         simulateDrivingSpeed,
         startGpsDrivingSensor,
         updateCycle,
-        addJournalNote,
-        removeJournalNote,
-        resetDemoData,
       }}
     >
       {children}

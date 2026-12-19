@@ -1,20 +1,8 @@
-export const APP_VERSION = '1.3.0';
+export const APP_VERSION = '1.4.0';
 
 export type Gender = 'male' | 'female';
 export type ActivityLevel = 'sedentary' | 'light' | 'moderate' | 'active' | 'very_active';
 export type TabId = 'beranda' | 'statistik' | 'target' | 'profil';
-
-export interface GoogleAccountState {
-  isSignedIn: boolean;
-  email: string;
-  displayName: string;
-  googlePhotoUrl: string | null;
-  customPhotoUrl: string | null;
-  photoSource: 'google' | 'custom';
-  autoSync: boolean;
-  lastSyncedAt: string | null;
-  syncStatus: 'idle' | 'syncing' | 'synced';
-}
 
 export interface NotificationSettings {
   goalAlertsEnabled: boolean;
@@ -55,22 +43,12 @@ export interface DrivingModeState {
 
 export interface CycleTrackingState {
   enabled: boolean;
-  lastPeriodStart: string; // YYYY-MM-DD
-  cycleLengthDays: number; // default 28
-  periodLengthDays: number; // default 5
+  lastPeriodStart: string;
+  cycleLengthDays: number;
+  periodLengthDays: number;
   symptoms: string[];
   flowLevel: 'Ringan' | 'Sedang' | 'Deras' | 'Tidak Ada';
   note: string;
-}
-
-export interface JournalNote {
-  id: string;
-  date: string;
-  time: string;
-  title: string;
-  category: 'Aktivitas' | 'Catatan' | 'Berkendara' | 'Siklus' | 'Kesehatan';
-  detail: string;
-  metricLabel?: string;
 }
 
 export interface AppToast {
@@ -83,6 +61,7 @@ export interface AppToast {
 
 export interface UserProfile {
   name: string;
+  avatarUrl: string | null;
   age: number;
   gender: Gender;
   heightCm: number;
@@ -181,16 +160,16 @@ export interface HabitItem {
 }
 
 export interface HealthState {
+  onboardingDone: boolean;
+  motionSensorActive: boolean;
   profile: UserProfile;
   targets: DailyTargets;
   records: Record<string, DailyRecord>;
   weightHistory: WeightLog[];
   habits: HabitItem[];
   selectedDate: string;
-  account: GoogleAccountState;
   notifications: NotificationSettings;
   wearable: WearableState;
   driving: DrivingModeState;
   cycle: CycleTrackingState;
-  journalNotes: JournalNote[];
 }

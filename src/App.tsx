@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Watch } from 'lucide-react';
 import { HealthProvider, useHealth } from './store/healthStore';
 import { TabId } from './types/health';
@@ -6,7 +6,7 @@ import { Header } from './components/Header';
 import { BottomDock } from './components/BottomDock';
 import { ToastHost } from './components/ToastHost';
 import { HealthModals, ModalType } from './components/HealthModals';
-import { GoogleOnboardingScreen } from './components/GoogleOnboardingScreen';
+import { PermissionOnboardingScreen } from './components/PermissionOnboardingScreen';
 import { BerandaView } from './views/BerandaView';
 import { StatistikView } from './views/StatistikView';
 import { TargetView } from './views/TargetView';
@@ -16,13 +16,6 @@ const XiteFitShell: React.FC = () => {
   const { state, connectSimulatedWearable, dismissDetectedWearable } = useHealth();
   const [activeTab, setActiveTab] = useState<TabId>('beranda');
   const [modal, setModal] = useState<ModalType>(null);
-
-  useEffect(() => {
-    if (!state.account.isSignedIn) {
-      setActiveTab('beranda');
-      setModal(null);
-    }
-  }, [state.account.isSignedIn]);
 
   const handleTabChange = (tab: TabId) => {
     setActiveTab(tab);
@@ -40,9 +33,9 @@ const XiteFitShell: React.FC = () => {
 
       <ToastHost />
 
-      {/* First-install Google Sign-In Gate */}
-      {!state.account.isSignedIn ? (
-        <GoogleOnboardingScreen />
+      {/* First-launch Device Permissions Screen (no login required) */}
+      {!state.onboardingDone ? (
+        <PermissionOnboardingScreen />
       ) : (
         <>
           <div className="app-shell">

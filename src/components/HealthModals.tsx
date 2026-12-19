@@ -28,7 +28,6 @@ import { GlassSelect } from './GlassSelect';
 
 export type ModalType =
   | null
-  | 'steps'
   | 'sleep'
   | 'body'
   | 'nutrition'
@@ -67,7 +66,6 @@ export const HealthModals: React.FC<HealthModalProps> = ({ modal, onClose }) => 
   const {
     state,
     currentRecord,
-    addSteps,
     updateSleep,
     logBodyMeasurement,
     addMeal,
@@ -84,19 +82,13 @@ export const HealthModals: React.FC<HealthModalProps> = ({ modal, onClose }) => 
     simulateDrivingSpeed,
     startGpsDrivingSensor,
     updateCycle,
-    addJournalNote,
   } = useHealth();
-
-  // Cycle modal state
   const [cycleStart, setCycleStart] = useState(state.cycle.lastPeriodStart);
   const [cycleLen, setCycleLen] = useState(String(state.cycle.cycleLengthDays));
   const [periodLen, setPeriodLen] = useState(String(state.cycle.periodLengthDays));
   const [cycleFlow, setCycleFlow] = useState<CycleTrackingState['flowLevel']>(state.cycle.flowLevel);
   const [cycleSymptoms, setCycleSymptoms] = useState<string[]>(state.cycle.symptoms);
   const [cycleNote, setCycleNote] = useState(state.cycle.note);
-
-  const [customSteps, setCustomSteps] = useState('1000');
-  const [liveWalking, setLiveWalking] = useState(false);
 
   const [bedTime, setBedTime] = useState(currentRecord.sleep.bedTime);
   const [wakeTime, setWakeTime] = useState(currentRecord.sleep.wakeTime);
@@ -152,14 +144,6 @@ export const HealthModals: React.FC<HealthModalProps> = ({ modal, onClose }) => 
       setMood(currentRecord.vitals.mood);
     }
   }, [modal, currentRecord, state.profile]);
-
-  useEffect(() => {
-    if (!liveWalking) return;
-    const id = window.setInterval(() => {
-      addSteps(8);
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, [liveWalking]);
 
   useEffect(() => {
     if (!timerRunning) return;
@@ -227,7 +211,7 @@ export const HealthModals: React.FC<HealthModalProps> = ({ modal, onClose }) => 
     const w = parseFloat(weightInput);
     const h = parseFloat(heightInput);
     if (w > 20 && h > 80) {
-      logBodyMeasurement(w, h, undefined, bodyNote.trim() || undefined);
+      logBodyMeasurement(w, h, bodyNote.trim() || undefined);
       onClose();
     }
   };
@@ -295,7 +279,6 @@ export const HealthModals: React.FC<HealthModalProps> = ({ modal, onClose }) => 
       className="glass-modal-backdrop"
       onClick={(e) => {
         if (e.target === e.currentTarget) {
-          setLiveWalking(false);
           setBreathRunning(false);
           onClose();
         }
@@ -311,7 +294,6 @@ export const HealthModals: React.FC<HealthModalProps> = ({ modal, onClose }) => 
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            {modal === 'steps' && <Footprints size={20} color="#7dd3fc" />}
             {modal === 'sleep' && <Moon size={20} color="#7dd3fc" />}
             {modal === 'body' && <Scale size={20} color="#7dd3fc" />}
             {modal === 'nutrition' && <Utensils size={20} color="#7dd3fc" />}
@@ -322,7 +304,6 @@ export const HealthModals: React.FC<HealthModalProps> = ({ modal, onClose }) => 
             {modal === 'driving' && <Car size={20} color="#7dd3fc" />}
             {modal === 'cycle' && <CalendarHeart size={20} color="#7dd3fc" />}
             <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: '#f8fafc' }}>
-              {modal === 'steps' && 'Catat Langkah & Pedometer'}
               {modal === 'sleep' && 'Catat Aktivitas Tidur'}
               {modal === 'body' && 'Berat & Tinggi Badan'}
               {modal === 'nutrition' && 'Nutrisi & Kalori Makanan'}
@@ -337,7 +318,6 @@ export const HealthModals: React.FC<HealthModalProps> = ({ modal, onClose }) => 
           <button
             type="button"
             onClick={() => {
-              setLiveWalking(false);
               setBreathRunning(false);
               onClose();
             }}
@@ -358,64 +338,6 @@ export const HealthModals: React.FC<HealthModalProps> = ({ modal, onClose }) => 
             <X size={16} />
           </button>
         </div>
-
-        {/* STEPS MODAL */}
-        {modal === 'steps' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <div className="glass-subpanel" style={{ padding: 16, textAlign: 'center' }}>
-              <div className="subtle-label">Total Langkah Saat Ini</div>
-              <div className="tabular" style={{ fontSize: '2.1rem', fontWeight: 700, marginTop: 4 }}>
-                {formatNumberID(currentRecord.steps)}
-              </div>
-              <div className="muted-text" style={{ marginTop: 2 }}>
-                Target: {formatNumberID(state.targets.steps)} langkah
-              </div>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
-              {[500, 1000, 2500].map((amt) => (
-                <button
-                  key={amt}
-                  type="button"
-                  className="glass-btn glass-btn-secondary"
-                  onClick={() => addSteps(amt)}
-                >
-                  +{formatNumberID(amt)}
-                </button>
-              ))}
-            </div>
-
-            <div style={{ display: 'flex', gap: 8 }}>
-              <input
-                type="number"
-                className="glass-input"
-                value={customSteps}
-                onChange={(e) => setCustomSteps(e.target.value)}
-                placeholder="Jumlah langkah"
-                min={1}
-              />
-              <button
-                type="button"
-                className="glass-btn"
-                onClick={() => {
-                  const n = parseInt(customSteps, 10);
-                  if (n > 0) addSteps(n);
-                }}
-              >
-                <Plus size={16} /> Tambah
-              </button>
-            </div>
-
-            <button
-              type="button"
-              className={`glass-btn ${liveWalking ? '' : 'glass-btn-secondary'}`}
-              onClick={() => setLiveWalking((v) => !v)}
-            >
-              {liveWalking ? <Pause size={16} /> : <Play size={16} />}
-              {liveWalking ? 'Hentikan Simulasi Pedometer Live' : 'Mulai Simulasi Pedometer Live'}
-            </button>
-          </div>
-        )}
 
         {/* SLEEP MODAL */}
         {modal === 'sleep' && (

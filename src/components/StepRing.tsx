@@ -1,14 +1,14 @@
 import React from 'react';
-import { Footprints, Plus } from 'lucide-react';
+import { Footprints } from 'lucide-react';
 import { formatNumberID } from '../utils/calculations';
 
 interface StepRingProps {
   steps: number;
   targetSteps: number;
-  onOpenStepModal: () => void;
+  isDriving?: boolean;
 }
 
-export const StepRing: React.FC<StepRingProps> = ({ steps, targetSteps, onOpenStepModal }) => {
+export const StepRing: React.FC<StepRingProps> = ({ steps, targetSteps, isDriving = false }) => {
   const size = 248;
   const strokeWidth = 13;
   const radius = (size - strokeWidth * 2) / 2;
@@ -28,7 +28,6 @@ export const StepRing: React.FC<StepRingProps> = ({ steps, targetSteps, onOpenSt
         position: 'relative',
       }}
     >
-      {/* Ambient glow behind ring */}
       <div
         style={{
           position: 'absolute',
@@ -43,18 +42,10 @@ export const StepRing: React.FC<StepRingProps> = ({ steps, targetSteps, onOpenSt
       />
 
       <div
-        role="button"
-        tabIndex={0}
-        onClick={onOpenStepModal}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') onOpenStepModal();
-        }}
-        title="Ketuk untuk catat langkah"
         style={{
           position: 'relative',
           width: size,
           height: size,
-          cursor: 'pointer',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
@@ -77,7 +68,6 @@ export const StepRing: React.FC<StepRingProps> = ({ steps, targetSteps, onOpenSt
             </filter>
           </defs>
 
-          {/* Subtle frosted inner disc */}
           <circle
             cx={size / 2}
             cy={size / 2}
@@ -87,7 +77,6 @@ export const StepRing: React.FC<StepRingProps> = ({ steps, targetSteps, onOpenSt
             strokeWidth="1"
           />
 
-          {/* Track */}
           <circle
             cx={size / 2}
             cy={size / 2}
@@ -97,7 +86,6 @@ export const StepRing: React.FC<StepRingProps> = ({ steps, targetSteps, onOpenSt
             strokeWidth={strokeWidth}
           />
 
-          {/* Progress Arc */}
           <circle
             cx={size / 2}
             cy={size / 2}
@@ -116,7 +104,6 @@ export const StepRing: React.FC<StepRingProps> = ({ steps, targetSteps, onOpenSt
           />
         </svg>
 
-        {/* Center Content */}
         <div
           style={{
             position: 'absolute',
@@ -172,18 +159,15 @@ export const StepRing: React.FC<StepRingProps> = ({ steps, targetSteps, onOpenSt
           <span
             style={{
               marginTop: 8,
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 3,
-              fontSize: '0.68rem',
-              color: '#7dd3fc',
-              background: 'rgba(56, 189, 248, 0.14)',
-              border: '1px solid rgba(56, 189, 248, 0.25)',
+              fontSize: '0.67rem',
+              color: '#93c5fd',
+              background: 'rgba(96, 165, 250, 0.12)',
+              border: '1px solid rgba(147, 197, 253, 0.24)',
               padding: '2px 9px',
               borderRadius: 999,
             }}
           >
-            <Plus size={11} /> Catat
+            {isDriving ? 'Berkendara • Dijeda' : 'Sensor Otomatis'}
           </span>
         </div>
       </div>

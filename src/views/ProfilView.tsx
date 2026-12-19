@@ -6,7 +6,6 @@ import {
   Calculator,
   Plus,
   Camera,
-  LogOut,
   CheckCircle2,
   Settings,
   X,
@@ -33,19 +32,16 @@ interface ProfilViewProps {
 export const ProfilView: React.FC<ProfilViewProps> = ({ onOpenModal }) => {
   const {
     state,
-    activeAvatarUrl,
     updateProfile,
     logBodyMeasurement,
     deleteWeightLog,
-    signOutGoogle,
     setCustomAvatar,
-    useGoogleAvatar,
     updateNotificationSettings,
     setDrivingAutoDetect,
     updateCycle,
   } = useHealth();
 
-  const { profile, weightHistory, account, notifications, wearable, driving, cycle } = state;
+  const { profile, weightHistory, notifications, wearable, driving, cycle } = state;
 
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [quickWeight, setQuickWeight] = useState(String(profile.weightKg));
@@ -84,7 +80,7 @@ export const ProfilView: React.FC<ProfilViewProps> = ({ onOpenModal }) => {
     const w = parseFloat(quickWeight);
     const h = parseFloat(quickHeight);
     if (w > 20 && h > 80) {
-      logBodyMeasurement(w, h, undefined, 'Pembaruan profil');
+      logBodyMeasurement(w, h, 'Pembaruan profil');
     }
   };
 
@@ -94,9 +90,9 @@ export const ProfilView: React.FC<ProfilViewProps> = ({ onOpenModal }) => {
       <div className="glass-card" style={{ padding: 18 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 13 }}>
           <div style={{ position: 'relative', flexShrink: 0 }}>
-            {activeAvatarUrl ? (
+            {profile.avatarUrl ? (
               <img
-                src={activeAvatarUrl}
+                src={profile.avatarUrl}
                 alt="Foto profil"
                 style={{
                   width: 60,
@@ -187,16 +183,6 @@ export const ProfilView: React.FC<ProfilViewProps> = ({ onOpenModal }) => {
               >
                 Ganti Foto
               </button>
-              {account.photoSource === 'custom' && account.googlePhotoUrl && (
-                <button
-                  type="button"
-                  className="glass-pill"
-                  style={{ padding: '4px 10px', fontSize: '0.72rem' }}
-                  onClick={useGoogleAvatar}
-                >
-                  Ikuti Foto Google
-                </button>
-              )}
             </div>
           </div>
 
@@ -380,20 +366,10 @@ export const ProfilView: React.FC<ProfilViewProps> = ({ onOpenModal }) => {
         </div>
       </div>
 
-      {/* Footer: Open Source • XiteHub Developer + Tombol Keluar */}
-      <div className="glass-card" style={{ padding: 16, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <div>
-          <div style={{ fontWeight: 700, fontSize: '0.88rem' }}>XiteFit v{APP_VERSION}</div>
-          <div className="muted-text">Open Source (MIT) • XiteHub Developer</div>
-        </div>
-        <button
-          type="button"
-          className="glass-pill"
-          onClick={signOutGoogle}
-          style={{ fontSize: '0.78rem' }}
-        >
-          <LogOut size={14} /> Keluar
-        </button>
+      {/* Footer: Open Source • XiteHub Developer */}
+      <div className="glass-card" style={{ padding: 16, textAlign: 'center' }}>
+        <div style={{ fontWeight: 700, fontSize: '0.88rem' }}>XiteFit v{APP_VERSION}</div>
+        <div className="muted-text" style={{ marginTop: 2 }}>Open Source (MIT) • XiteHub Developer</div>
       </div>
 
       {/* SETTINGS MODAL (Opened from Gear Icon) */}

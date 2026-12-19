@@ -44,11 +44,11 @@ export const BerandaView: React.FC<BerandaViewProps> = ({ onOpenModal, onGoStati
 
   return (
     <div>
-      {/* Hero Step Ring */}
+      {/* Hero Step Ring (Automatic Motion Sensor) */}
       <StepRing
         steps={currentRecord.steps}
         targetSteps={targets.steps}
-        onOpenStepModal={() => onOpenModal('steps')}
+        isDriving={state.driving.isDriving}
       />
 
       {/* 2x2 Primary Activity Grid */}
@@ -85,8 +85,7 @@ export const BerandaView: React.FC<BerandaViewProps> = ({ onOpenModal, onGoStati
 
         {/* Jarak */}
         <div
-          className="glass-card glass-card-interactive"
-          onClick={() => onOpenModal('steps')}
+          className="glass-card"
           style={{ padding: '16px', display: 'flex', alignItems: 'center', gap: '13px' }}
         >
           <MapPin
