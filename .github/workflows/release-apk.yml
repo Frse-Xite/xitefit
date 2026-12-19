@@ -37,7 +37,6 @@ jobs:
       - name: Verify Preinstalled Android SDK & Licenses
         run: |
           echo "ANDROID_HOME=$ANDROID_HOME"
-          ls -la "$ANDROID_HOME"
           if [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
             yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
           fi
@@ -64,17 +63,74 @@ jobs:
           npx cap add android
           npx cap sync android
 
-      - name: Configure Android Version & Permissions
+      - name: Prepare Release Keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          sed -i 's/versionName "1.0"/versionName "${{ steps.ver.outputs.version }}"/' android/app/build.gradle
-          sed -i 's/versionCode 1/versionCode ${{ github.run_number }}/' android/app/build.gradle
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > android/app/xitefit-release.keystore
+            echo "KS_PASS=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "KS_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+            echo "KEY_PASS=$KEY_PASSWORD" >> "$GITHUB_ENV"
+          else
+            keytool -genkeypair -v -keystore android/app/xitefit-release.keystore \
+              -alias xitefit -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass xitefit123 -keypass xitefit123 \
+              -dname "CN=XiteFit, OU=Mobile, O=XiteHub Developer, L=Jakarta, C=ID"
+            echo "KS_PASS=xitefit123" >> "$GITHUB_ENV"
+            echo "KS_ALIAS=xitefit" >> "$GITHUB_ENV"
+            echo "KEY_PASS=xitefit123" >> "$GITHUB_ENV"
+          fi
 
-          # Ensure essential Android permissions for health sensors, wearable BLE, driving GPS & notifications
-          MANIFEST="android/app/src/main/AndroidManifest.xml"
+      - name: Configure Gradle Signing, Version & Android Permissions
+        run: |
           python3 - <<'PY'
-          path = "android/app/src/main/AndroidManifest.xml"
-          with open(path, "r", encoding="utf-8") as f:
+          import os, re
+
+          version = "${{ steps.ver.outputs.version }}"
+          run_num = "${{ github.run_number }}"
+
+          gradle_path = "android/app/build.gradle"
+          with open(gradle_path, "r", encoding="utf-8") as f:
+              g = f.read()
+
+          g = re.sub(r'versionName\s+"[^"]+"', f'versionName "{version}"', g)
+          g = re.sub(r'versionCode\s+\d+', f'versionCode {run_num}', g)
+
+          signing_block = """
+              signingConfigs {
+                  release {
+                      storeFile file("xitefit-release.keystore")
+                      storePassword System.getenv("KS_PASS")
+                      keyAlias System.getenv("KS_ALIAS")
+                      keyPassword System.getenv("KEY_PASS")
+                      enableV1Signing true
+                      enableV2Signing true
+                      enableV3Signing true
+                  }
+              }
+              buildTypes {"""
+
+          if "signingConfigs" not in g:
+              g = g.replace("    buildTypes {", signing_block, 1)
+
+          g = g.replace(
+              "        release {\n",
+              "        release {\n            signingConfig signingConfigs.release\n",
+              1,
+          )
+
+          with open(gradle_path, "w", encoding="utf-8") as f:
+              f.write(g)
+
+          # Inject permissions cleanly before </manifest>
+          manifest_path = "android/app/src/main/AndroidManifest.xml"
+          with open(manifest_path, "r", encoding="utf-8") as f:
               xml = f.read()
+
           perms = [
               '<uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />',
               '<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />',
@@ -85,61 +141,27 @@ jobs:
           ]
           inject = "\n    ".join(p for p in perms if p not in xml)
           if inject:
-              xml = xml.replace("<application", f"    {inject}\n\n    <application", 1)
-          with open(path, "w", encoding="utf-8") as f:
+              xml = xml.replace("</manifest>", f"    {inject}\n</manifest>", 1)
+
+          with open(manifest_path, "w", encoding="utf-8") as f:
               f.write(xml)
           PY
 
-      - name: Build Release APK
+      - name: Build Natively Signed Release APK
         run: |
           cd android
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon
 
-      - name: Sign & Zipalign Release APK (v1/v2/v3)
-        env:
-          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      - name: Verify APK Integrity & Signature
         run: |
           BUILD_TOOLS_DIR=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
-          UNSIGNED_APK="android/app/build/outputs/apk/release/app-release-unsigned.apk"
-          ALIGNED_APK="XiteFit-v${{ steps.ver.outputs.version }}-aligned.apk"
+          BUILT_APK="android/app/build/outputs/apk/release/app-release.apk"
           FINAL_APK="XiteFit-v${{ steps.ver.outputs.version }}-release.apk"
-
-          "$BUILD_TOOLS_DIR/zipalign" -v -p 4 "$UNSIGNED_APK" "$ALIGNED_APK"
-
-          if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "$KEYSTORE_BASE64" | base64 -d > release.keystore
-            "$BUILD_TOOLS_DIR/apksigner" sign \
-              --ks release.keystore \
-              --ks-pass "pass:$KEYSTORE_PASSWORD" \
-              --ks-key-alias "$KEY_ALIAS" \
-              --key-pass "pass:$KEY_PASSWORD" \
-              --v1-signing-enabled true \
-              --v2-signing-enabled true \
-              --v3-signing-enabled true \
-              --out "$FINAL_APK" \
-              "$ALIGNED_APK"
-          else
-            keytool -genkeypair -v -keystore temp-release.keystore -alias xitefit \
-              -keyalg RSA -keysize 2048 -validity 10000 \
-              -storepass xitefit123 -keypass xitefit123 \
-              -dname "CN=XiteFit, OU=Mobile, O=XiteHub Developer, L=Jakarta, C=ID"
-            "$BUILD_TOOLS_DIR/apksigner" sign \
-              --ks temp-release.keystore \
-              --ks-pass pass:xitefit123 \
-              --ks-key-alias xitefit \
-              --key-pass pass:xitefit123 \
-              --v1-signing-enabled true \
-              --v2-signing-enabled true \
-              --v3-signing-enabled true \
-              --out "$FINAL_APK" \
-              "$ALIGNED_APK"
-          fi
-
-          "$BUILD_TOOLS_DIR/apksigner" verify --verbose "$FINAL_APK"
+          cp "$BUILT_APK" "$FINAL_APK"
+          ls -lh "$FINAL_APK"
+          "$BUILD_TOOLS_DIR/aapt2" dump badging "$FINAL_APK" | head -n 15
+          "$BUILD_TOOLS_DIR/apksigner" verify --verbose --print-certs "$FINAL_APK"
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
