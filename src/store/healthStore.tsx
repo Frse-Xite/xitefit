@@ -495,7 +495,7 @@ interface HealthContextValue {
   updateProfile: (profile: Partial<UserProfile>) => void;
   logBodyMeasurement: (weightKg: number, heightCm: number, waistCm?: number, note?: string) => void;
   deleteWeightLog: (id: string) => void;
-  signInWithGoogle: (emailInput?: string, nameInput?: string) => void;
+  signInWithGoogle: (emailInput?: string, nameInput?: string, photoUrl?: string) => void;
   signOutGoogle: () => void;
   syncNowWithGoogle: () => void;
   setCustomAvatar: (dataUrl: string) => void;
@@ -940,8 +940,8 @@ export const HealthProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }));
   };
 
-  const signInWithGoogle = (emailInput?: string, nameInput?: string) => {
-    const email = (emailInput?.trim() || 'raka.pratama@gmail.com').toLowerCase();
+  const signInWithGoogle = (emailInput?: string, nameInput?: string, photoUrl?: string) => {
+    const email = (emailInput?.trim() || 'pengguna@gmail.com').toLowerCase();
     const displayName = nameInput?.trim() || state.profile.name || 'Pengguna Google';
     const initials = displayName
       .split(' ')
@@ -949,7 +949,7 @@ export const HealthProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       .join('')
       .slice(0, 2)
       .toUpperCase();
-    const googlePhotoUrl = makeGoogleAvatarSvg(initials || 'G');
+    const googlePhotoUrl = photoUrl || makeGoogleAvatarSvg(initials || 'G');
     const hhmm = getNowHHMM();
 
     setState((prev) => ({

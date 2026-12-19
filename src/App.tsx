@@ -47,7 +47,7 @@ const XiteFitShell: React.FC = () => {
         <>
           <div className="app-shell">
             <main className="app-frame">
-              <Header />
+              <Header showDatePicker={activeTab === 'statistik'} />
 
               {activeTab === 'beranda' && (
                 <BerandaView

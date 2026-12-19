@@ -3,7 +3,11 @@ import { Calendar, ChevronDown, Check } from 'lucide-react';
 import { useHealth } from '../store/healthStore';
 import { formatDateLabel } from '../utils/calculations';
 
-export const Header: React.FC = () => {
+interface HeaderProps {
+  showDatePicker?: boolean;
+}
+
+export const Header: React.FC<HeaderProps> = ({ showDatePicker = false }) => {
   const { state, availableDates, setSelectedDate } = useHealth();
   const [open, setOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -70,7 +74,8 @@ export const Header: React.FC = () => {
         </span>
       </div>
 
-      {/* Date Picker Pill */}
+      {/* Date Picker Pill — only shown in Statistik tab */}
+      {showDatePicker && (
       <div ref={menuRef} style={{ position: 'relative' }}>
         <button
           type="button"
@@ -140,6 +145,7 @@ export const Header: React.FC = () => {
           </div>
         )}
       </div>
+      )}
     </header>
   );
 };

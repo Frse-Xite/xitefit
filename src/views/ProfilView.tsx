@@ -7,8 +7,6 @@ import {
   Plus,
   Camera,
   LogOut,
-  Bell,
-  Moon,
   CheckCircle2,
   Settings,
   X,
@@ -44,8 +42,6 @@ export const ProfilView: React.FC<ProfilViewProps> = ({ onOpenModal }) => {
     setCustomAvatar,
     useGoogleAvatar,
     updateNotificationSettings,
-    requestBrowserNotificationPermission,
-    triggerMidnightSummary,
     setDrivingAutoDetect,
     updateCycle,
   } = useHealth();
@@ -386,11 +382,11 @@ export const ProfilView: React.FC<ProfilViewProps> = ({ onOpenModal }) => {
         </div>
       </div>
 
-      {/* Footer: XiteHub Developer + Tombol Keluar */}
+      {/* Footer: Open Source • XiteHub Developer + Tombol Keluar */}
       <div className="glass-card" style={{ padding: 16, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <div>
           <div style={{ fontWeight: 700, fontSize: '0.88rem' }}>XiteFit v{APP_VERSION}</div>
-          <div className="muted-text">XiteHub Developer</div>
+          <div className="muted-text">Open Source (MIT) • XiteHub Developer</div>
         </div>
         <button
           type="button"
@@ -465,25 +461,6 @@ export const ProfilView: React.FC<ProfilViewProps> = ({ onOpenModal }) => {
                   style={{ width: 18, height: 18, accentColor: '#60a5fa' }}
                 />
               </label>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                <button
-                  type="button"
-                  className="glass-btn glass-btn-secondary"
-                  style={{ fontSize: '0.78rem', padding: '8px 10px' }}
-                  onClick={triggerMidnightSummary}
-                >
-                  <Moon size={13} /> Uji 00:00
-                </button>
-                <button
-                  type="button"
-                  className="glass-btn glass-btn-secondary"
-                  style={{ fontSize: '0.78rem', padding: '8px 10px' }}
-                  onClick={requestBrowserNotificationPermission}
-                >
-                  <Bell size={13} /> {notifications.browserPermission === 'granted' ? 'Izin Aktif' : 'Izin OS'}
-                </button>
-              </div>
             </div>
 
             {/* Perangkat, Berkendara & Siklus */}

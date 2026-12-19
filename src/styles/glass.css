@@ -120,7 +120,6 @@ body {
 /* App Shell */
 .app-shell {
   position: relative;
-  z-index: 1;
   min-height: 100dvh;
   display: flex;
   justify-content: center;
