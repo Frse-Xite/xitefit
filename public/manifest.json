@@ -1,0 +1,17 @@
+{
+  "name": "XiteFit - Kesehatan & Kebugaran",
+  "short_name": "XiteFit",
+  "description": "Aplikasi kesehatan lengkap: langkah, berat & tinggi badan, BMI, tidur, hidrasi, nutrisi, detak jantung, dan olahraga.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#080d1e",
+  "theme_color": "#080d1e",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

@@ -1,0 +1,138 @@
+name: Build & Release Signed Android APK
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Versi rilis (contoh: 1.0.0)'
+        required: true
+        default: '1.0.0'
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Determine Version
+        id: ver
+        run: |
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            VERSION="${{ github.event.inputs.version }}"
+          else
+            VERSION="${GITHUB_REF_NAME#v}"
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Install dependencies & build web bundle
+        run: |
+          npm ci
+          npm run build
+
+      - name: Add Capacitor Android platform
+        run: |
+          npm install --no-save @capacitor/core @capacitor/cli @capacitor/android
+          npx cap add android
+          npx cap sync android
+
+      - name: Set Android versionName & versionCode
+        run: |
+          sed -i 's/versionName "1.0"/versionName "${{ steps.ver.outputs.version }}"/' android/app/build.gradle
+          sed -i 's/versionCode 1/versionCode ${{ github.run_number }}/' android/app/build.gradle
+
+      - name: Build Release APK
+        run: |
+          cd android
+          ./gradlew assembleRelease
+
+      - name: Sign & Zipalign Release APK (v1/v2/v3)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          BUILD_TOOLS_DIR=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -n 1)
+          UNSIGNED_APK="android/app/build/outputs/apk/release/app-release-unsigned.apk"
+          ALIGNED_APK="XiteFit-v${{ steps.ver.outputs.version }}-aligned.apk"
+          FINAL_APK="XiteFit-v${{ steps.ver.outputs.version }}-release.apk"
+
+          "$BUILD_TOOLS_DIR/zipalign" -v -p 4 "$UNSIGNED_APK" "$ALIGNED_APK"
+
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > release.keystore
+            "$BUILD_TOOLS_DIR/apksigner" sign \
+              --ks release.keystore \
+              --ks-pass "pass:$KEYSTORE_PASSWORD" \
+              --ks-key-alias "$KEY_ALIAS" \
+              --key-pass "pass:$KEY_PASSWORD" \
+              --v1-signing-enabled true \
+              --v2-signing-enabled true \
+              --v3-signing-enabled true \
+              --out "$FINAL_APK" \
+              "$ALIGNED_APK"
+          else
+            # Fallback self-signed release key if secrets not yet configured
+            keytool -genkeypair -v -keystore temp-release.keystore -alias xitefit \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass xitefit123 -keypass xitefit123 \
+              -dname "CN=XiteFit, OU=Mobile, O=Frse-Xite, L=Jakarta, C=ID"
+            "$BUILD_TOOLS_DIR/apksigner" sign \
+              --ks temp-release.keystore \
+              --ks-pass pass:xitefit123 \
+              --ks-key-alias xitefit \
+              --key-pass pass:xitefit123 \
+              --v1-signing-enabled true \
+              --v2-signing-enabled true \
+              --v3-signing-enabled true \
+              --out "$FINAL_APK" \
+              "$ALIGNED_APK"
+          fi
+
+          "$BUILD_TOOLS_DIR/apksigner" verify --verbose "$FINAL_APK"
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: XiteFit-v${{ steps.ver.outputs.version }}-release-apk
+          path: XiteFit-v${{ steps.ver.outputs.version }}-release.apk
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: XiteFit ${{ steps.ver.outputs.tag }}
+          body: |
+            ## XiteFit ${{ steps.ver.outputs.tag }} — Release Android APK
+            - Tema Dark Cosmic Glassmorphism yang selaras dan bersih
+            - Pelacak Langkah, Kalori, Jarak, Heart Pts, Move Time, dan Grafik 24 Jam
+            - Aktivitas Tidur (Deep, REM, Ringan), Hidrasi, Nutrisi & Makro, Olahraga + Live Timer
+            - Input Berat & Tinggi Badan + Kalkulator BMI, BMR, TDEE, Lemak Tubuh, dan Berat Ideal
+            - Login Google untuk Backup Otomatis + Foto Profil (Google / Kustom)
+            - Notifikasi Target Tercapai & Ringkasan Otomatis Jam 00:00
+            - Tips & Trik Kesehatan Personal
+          files: XiteFit-v${{ steps.ver.outputs.version }}-release.apk
