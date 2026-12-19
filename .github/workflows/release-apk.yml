@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Versi rilis (contoh: 1.0.0)'
+        description: 'Versi rilis (contoh: 1.0.0-beta.1)'
         required: true
-        default: '1.0.0'
+        default: '1.0.0-beta.1'
 
 permissions:
   contents: write
@@ -34,8 +34,13 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Verify Preinstalled Android SDK & Licenses
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          ls -la "$ANDROID_HOME"
+          if [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+          fi
 
       - name: Determine Version
         id: ver
@@ -55,19 +60,41 @@ jobs:
 
       - name: Add Capacitor Android platform
         run: |
-          npm install --no-save @capacitor/core @capacitor/cli @capacitor/android
+          npm install --no-save @capacitor/core@^7.0.0 @capacitor/cli@^7.0.0 @capacitor/android@^7.0.0
           npx cap add android
           npx cap sync android
 
-      - name: Set Android versionName & versionCode
+      - name: Configure Android Version & Permissions
         run: |
           sed -i 's/versionName "1.0"/versionName "${{ steps.ver.outputs.version }}"/' android/app/build.gradle
           sed -i 's/versionCode 1/versionCode ${{ github.run_number }}/' android/app/build.gradle
 
+          # Ensure essential Android permissions for health sensors, wearable BLE, driving GPS & notifications
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          python3 - <<'PY'
+          path = "android/app/src/main/AndroidManifest.xml"
+          with open(path, "r", encoding="utf-8") as f:
+              xml = f.read()
+          perms = [
+              '<uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />',
+              '<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />',
+              '<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />',
+              '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />',
+              '<uses-permission android:name="android.permission.BLUETOOTH_SCAN" />',
+              '<uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />',
+          ]
+          inject = "\n    ".join(p for p in perms if p not in xml)
+          if inject:
+              xml = xml.replace("<application", f"    {inject}\n\n    <application", 1)
+          with open(path, "w", encoding="utf-8") as f:
+              f.write(xml)
+          PY
+
       - name: Build Release APK
         run: |
           cd android
-          ./gradlew assembleRelease
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
 
       - name: Sign & Zipalign Release APK (v1/v2/v3)
         env:
@@ -76,7 +103,7 @@ jobs:
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          BUILD_TOOLS_DIR=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -n 1)
+          BUILD_TOOLS_DIR=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
           UNSIGNED_APK="android/app/build/outputs/apk/release/app-release-unsigned.apk"
           ALIGNED_APK="XiteFit-v${{ steps.ver.outputs.version }}-aligned.apk"
           FINAL_APK="XiteFit-v${{ steps.ver.outputs.version }}-release.apk"
@@ -96,11 +123,10 @@ jobs:
               --out "$FINAL_APK" \
               "$ALIGNED_APK"
           else
-            # Fallback self-signed release key if secrets not yet configured
             keytool -genkeypair -v -keystore temp-release.keystore -alias xitefit \
               -keyalg RSA -keysize 2048 -validity 10000 \
               -storepass xitefit123 -keypass xitefit123 \
-              -dname "CN=XiteFit, OU=Mobile, O=Frse-Xite, L=Jakarta, C=ID"
+              -dname "CN=XiteFit, OU=Mobile, O=XiteHub Developer, L=Jakarta, C=ID"
             "$BUILD_TOOLS_DIR/apksigner" sign \
               --ks temp-release.keystore \
               --ks-pass pass:xitefit123 \
@@ -136,5 +162,6 @@ jobs:
             - Jurnal Aktivitas otomatis, Tidur (Deep, REM, Ringan), Hidrasi, Nutrisi & Makro, Pelacak Siklus Lengkap
             - Mode Berkendara dengan deteksi kecepatan otomatis
             - Tips & Trik bergantian otomatis tiap 4 detik + Notifikasi target & ringkasan 00:00
+            - Fitur Cek Update otomatis langsung dari GitHub Releases di Pengaturan
             - Open Source (MIT License) — XiteHub Developer
           files: XiteFit-v${{ steps.ver.outputs.version }}-release.apk

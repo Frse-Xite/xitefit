@@ -9,6 +9,8 @@ import {
   CheckCircle2,
   Settings,
   X,
+  RefreshCw,
+  Download,
 } from 'lucide-react';
 import { useHealth } from '../store/healthStore';
 import { APP_VERSION, ActivityLevel, Gender } from '../types/health';
@@ -46,6 +48,73 @@ export const ProfilView: React.FC<ProfilViewProps> = ({ onOpenModal }) => {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [quickWeight, setQuickWeight] = useState(String(profile.weightKg));
   const [quickHeight, setQuickHeight] = useState(String(profile.heightCm));
+
+  // GitHub Release Auto-Update Checker state
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [updateInfo, setUpdateInfo] = useState<{
+    status: 'idle' | 'up-to-date' | 'available' | 'error';
+    latestVersion?: string;
+    releaseName?: string;
+    apkUrl?: string;
+    releasePageUrl?: string;
+    message?: string;
+  }>({ status: 'idle' });
+
+  const handleCheckUpdate = async () => {
+    setCheckingUpdate(true);
+    setUpdateInfo({ status: 'idle' });
+    try {
+      const res = await fetch('https://api.github.com/repos/Frse-Xite/xitefit/releases?per_page=5', {
+        headers: { Accept: 'application/vnd.github+json' },
+      });
+      if (!res.ok) throw new Error('HTTP error');
+      const releases = (await res.json()) as Array<{
+        tag_name: string;
+        name: string;
+        html_url: string;
+        draft: boolean;
+        assets: Array<{ name: string; browser_download_url: string }>;
+      }>;
+      const latest = releases.find((r) => !r.draft);
+      if (!latest) {
+        setUpdateInfo({
+          status: 'up-to-date',
+          latestVersion: APP_VERSION,
+          releasePageUrl: 'https://github.com/Frse-Xite/xitefit/releases',
+          message: `Aplikasi sudah versi terbaru (v${APP_VERSION}).`,
+        });
+        return;
+      }
+      const remoteVer = latest.tag_name.replace(/^v/i, '').trim();
+      const apkAsset = latest.assets.find((a) => a.name.toLowerCase().endsWith('.apk'));
+      if (remoteVer !== APP_VERSION) {
+        setUpdateInfo({
+          status: 'available',
+          latestVersion: remoteVer,
+          releaseName: latest.name || latest.tag_name,
+          apkUrl: apkAsset?.browser_download_url || latest.html_url,
+          releasePageUrl: latest.html_url,
+          message: `Versi baru ${latest.name || latest.tag_name} tersedia di GitHub.`,
+        });
+      } else {
+        setUpdateInfo({
+          status: 'up-to-date',
+          latestVersion: remoteVer,
+          apkUrl: apkAsset?.browser_download_url,
+          releasePageUrl: latest.html_url,
+          message: `Aplikasi sudah versi terbaru (v${APP_VERSION}).`,
+        });
+      }
+    } catch {
+      setUpdateInfo({
+        status: 'error',
+        releasePageUrl: 'https://github.com/Frse-Xite/xitefit/releases',
+        message: 'Gagal memeriksa update. Pastikan perangkat terhubung ke internet.',
+      });
+    } finally {
+      setCheckingUpdate(false);
+    }
+  };
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -544,6 +613,58 @@ export const ProfilView: React.FC<ProfilViewProps> = ({ onOpenModal }) => {
                     ariaLabel="Golongan Darah"
                   />
                 </div>
+              </div>
+            </div>
+
+            {/* Pembaruan Aplikasi via GitHub Releases */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div className="subtle-label" style={{ fontWeight: 700 }}>Pembaruan Aplikasi</div>
+              <div className="glass-subpanel" style={{ padding: '11px 12px', display: 'flex', flexDirection: 'column', gap: 9 }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                  <div>
+                    <div style={{ fontSize: '0.84rem', fontWeight: 600 }}>Versi Terpasang</div>
+                    <div className="muted-text tabular">XiteFit v{APP_VERSION}</div>
+                  </div>
+                  <button
+                    type="button"
+                    className="glass-pill"
+                    onClick={handleCheckUpdate}
+                    disabled={checkingUpdate}
+                    style={{ fontSize: '0.74rem', padding: '6px 12px' }}
+                  >
+                    <RefreshCw size={13} /> {checkingUpdate ? 'Memeriksa...' : 'Cek Update'}
+                  </button>
+                </div>
+
+                {updateInfo.status !== 'idle' && (
+                  <div style={{ borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: 8, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    <div className="subtle-label" style={{ lineHeight: 1.45 }}>
+                      {updateInfo.message}
+                    </div>
+                    {updateInfo.status === 'available' && updateInfo.apkUrl && (
+                      <a
+                        href={updateInfo.apkUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="glass-btn"
+                        style={{ textDecoration: 'none', width: '100%', padding: '9px 14px', fontSize: '0.82rem' }}
+                      >
+                        <Download size={15} /> Unduh Update APK ({updateInfo.latestVersion})
+                      </a>
+                    )}
+                    {updateInfo.status === 'up-to-date' && updateInfo.releasePageUrl && (
+                      <a
+                        href={updateInfo.releasePageUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="muted-text"
+                        style={{ color: '#93c5fd', textDecoration: 'none' }}
+                      >
+                        Lihat semua rilis di GitHub ↗
+                      </a>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
           </div>
