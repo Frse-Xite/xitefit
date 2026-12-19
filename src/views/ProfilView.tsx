@@ -14,7 +14,6 @@ import {
 import { useHealth } from '../store/healthStore';
 import { APP_VERSION, ActivityLevel, Gender } from '../types/health';
 import {
-  calculateBmi,
   calculateBmr,
   calculateBodyFatPercent,
   calculateIdealWeight,
@@ -54,7 +53,6 @@ export const ProfilView: React.FC<ProfilViewProps> = ({ onOpenModal }) => {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const bmi = calculateBmi(profile.weightKg, profile.heightCm);
   const bmr = calculateBmr(profile);
   const tdee = calculateTdee(profile);
   const ideal = calculateIdealWeight(profile.heightCm, profile.gender);
@@ -227,15 +225,15 @@ export const ProfilView: React.FC<ProfilViewProps> = ({ onOpenModal }) => {
         </div>
       </div>
 
-      {/* 1. Berat & Tinggi Badan (Tanpa lingkar pinggang) */}
+      {/* 1. Berat & Tinggi Badan (Tanpa BMI & tanpa lingkar pinggang) */}
       <div className="glass-card" style={{ padding: 18 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <Scale size={18} color="#93c5fd" />
             <h2 className="section-title">Berat & Tinggi Badan</h2>
           </div>
-          <span className="glass-badge">
-            BMI {bmi.bmi} • {bmi.category}
+          <span className="muted-text tabular">
+            Ideal: {ideal.min}–{ideal.max} kg
           </span>
         </div>
 
@@ -291,13 +289,13 @@ export const ProfilView: React.FC<ProfilViewProps> = ({ onOpenModal }) => {
 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
           <div className="glass-subpanel" style={{ padding: 12 }}>
-            <div className="muted-text">BMR (Metabolisme Basal)</div>
+            <div className="muted-text">Kalori Istirahat</div>
             <div className="tabular" style={{ fontSize: '1.08rem', fontWeight: 700, color: '#f8fafc', marginTop: 3 }}>
               {formatNumberID(bmr)} kcal/hr
             </div>
           </div>
           <div className="glass-subpanel" style={{ padding: 12 }}>
-            <div className="muted-text">TDEE (Kebutuhan Harian)</div>
+            <div className="muted-text">Kebutuhan Kalori Harian</div>
             <div className="tabular" style={{ fontSize: '1.08rem', fontWeight: 700, color: '#f8fafc', marginTop: 3 }}>
               {formatNumberID(tdee)} kcal/hr
             </div>
