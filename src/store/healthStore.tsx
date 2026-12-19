@@ -16,8 +16,8 @@ import {
 } from '../types/health';
 import { formatDurationHM, formatNumberID, getDateKey } from '../utils/calculations';
 
-const STORAGE_KEY = 'xitefit_health_state_v3';
-const CLOUD_BACKUP_KEY = 'xitefit_google_cloud_mirror_v3';
+const STORAGE_KEY = 'xitefit_health_state_v4';
+const CLOUD_BACKUP_KEY = 'xitefit_google_cloud_mirror_v4';
 
 function makeGoogleAvatarSvg(initials: string): string {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
@@ -376,7 +376,7 @@ function createInitialState(): HealthState {
 
   return {
     profile: {
-      name: 'Raka Pratama',
+      name: 'Pengguna',
       age: 26,
       gender: 'male',
       heightCm: 173,
@@ -409,7 +409,7 @@ function createInitialState(): HealthState {
     account: {
       isSignedIn: false,
       email: '',
-      displayName: 'Raka Pratama',
+      displayName: '',
       googlePhotoUrl: null,
       customPhotoUrl: null,
       photoSource: 'google',
@@ -430,6 +430,7 @@ function createInitialState(): HealthState {
       batteryPercent: 86,
       liveHr: 72,
       lastSyncedAt: null,
+      detectedPromptDevice: null,
     },
     driving: {
       autoDetectEnabled: true,
@@ -507,6 +508,7 @@ interface HealthContextValue {
   connectSimulatedWearable: (deviceName: string, deviceType: WearableState['deviceType']) => void;
   disconnectWearable: () => void;
   syncWearableNow: () => void;
+  dismissDetectedWearable: () => void;
   // Driving Mode
   setDrivingAutoDetect: (enabled: boolean) => void;
   toggleDrivingModeManual: () => void;
@@ -582,7 +584,32 @@ export const HealthProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }
   }, [state]);
 
-  // Live heart-rate subtle pulse when wearable is connected
+  // Auto-detect already-paired Bluetooth wearable via Web Bluetooth getDevices()
+  useEffect(() => {
+    if (!state.account.isSignedIn || state.wearable.connected) return;
+    const nav = navigator as Navigator & {
+      bluetooth?: {
+        getDevices?: () => Promise<Array<{ name?: string; gatt?: { connected?: boolean } }>>;
+      };
+    };
+    if (!nav.bluetooth?.getDevices) return;
+    nav.bluetooth
+      .getDevices()
+      .then((devices) => {
+        const paired = devices.find((d) => d.name);
+        if (paired?.name) {
+          setState((prev) => ({
+            ...prev,
+            wearable: { ...prev.wearable, detectedPromptDevice: paired.name ?? 'Wearable Bluetooth' },
+          }));
+        }
+      })
+      .catch(() => {
+        // ignore unsupported permissions
+      });
+  }, [state.account.isSignedIn, state.wearable.connected]);
+
+  // Live heart-rate subtle pulse when wearable is connected (also earns Heart Pts when HR elevated)
   useEffect(() => {
     if (!state.wearable.connected) return;
     const id = window.setInterval(() => {
@@ -690,7 +717,8 @@ export const HealthProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       const deltaKm = deltaSteps * strideKm;
       const deltaCal = Math.round(deltaSteps * 0.04);
       const deltaMove = Math.round(deltaSteps / 95);
-      const deltaPts = Math.max(0, Math.round(deltaSteps / 450));
+      // Heart Pts hanya dihitung bila sensor detak jantung wearable terhubung
+      const deltaPts = state.wearable.connected ? Math.max(0, Math.round(deltaSteps / 450)) : 0;
       const hour = new Date().getHours();
       const nextHourly = [...rec.hourlyActivity];
       nextHourly[hour] = Math.min(
@@ -1042,6 +1070,7 @@ export const HealthProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           batteryPercent: 88,
           liveHr: prev.records[prev.selectedDate]?.vitals.currentHr ?? 72,
           lastSyncedAt: getNowHHMM(),
+          detectedPromptDevice: null,
         },
       }));
       pushToast('Wearable Terhubung', `${deviceName} tersambung via Bluetooth untuk detak jantung & aktivitas.`, 'sync');
@@ -1062,9 +1091,17 @@ export const HealthProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         batteryPercent: 84,
         liveHr: 71,
         lastSyncedAt: hhmm,
+        detectedPromptDevice: null,
       },
     }));
     pushToast('Wearable Terhubung', `${deviceName} aktif menyinkronkan langkah, detak jantung, & tidur.`, 'sync');
+  };
+
+  const dismissDetectedWearable = () => {
+    setState((prev) => ({
+      ...prev,
+      wearable: { ...prev.wearable, detectedPromptDevice: null },
+    }));
   };
 
   const disconnectWearable = () => {
@@ -1278,6 +1315,7 @@ export const HealthProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         connectSimulatedWearable,
         disconnectWearable,
         syncWearableNow,
+        dismissDetectedWearable,
         setDrivingAutoDetect,
         toggleDrivingModeManual,
         simulateDrivingSpeed,

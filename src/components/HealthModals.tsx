@@ -22,8 +22,9 @@ import {
   Radio,
 } from 'lucide-react';
 import { useHealth } from '../store/healthStore';
-import { CycleTrackingState, JournalNote, MealEntry, WorkoutEntry } from '../types/health';
-import { calculateBmi, formatDurationHM, formatNumberID } from '../utils/calculations';
+import { CycleTrackingState, MealEntry, WorkoutEntry } from '../types/health';
+import { formatDurationHM, formatNumberID } from '../utils/calculations';
+import { GlassSelect } from './GlassSelect';
 
 export type ModalType =
   | null
@@ -36,8 +37,7 @@ export type ModalType =
   | 'breathing'
   | 'wearable'
   | 'driving'
-  | 'cycle'
-  | 'journal';
+  | 'cycle';
 
 interface HealthModalProps {
   modal: ModalType;
@@ -95,11 +95,6 @@ export const HealthModals: React.FC<HealthModalProps> = ({ modal, onClose }) => 
   const [cycleSymptoms, setCycleSymptoms] = useState<string[]>(state.cycle.symptoms);
   const [cycleNote, setCycleNote] = useState(state.cycle.note);
 
-  // Journal modal state
-  const [journalTitle, setJournalTitle] = useState('');
-  const [journalCat, setJournalCat] = useState<JournalNote['category']>('Catatan');
-  const [journalDetail, setJournalDetail] = useState('');
-
   const [customSteps, setCustomSteps] = useState('1000');
   const [liveWalking, setLiveWalking] = useState(false);
 
@@ -108,9 +103,9 @@ export const HealthModals: React.FC<HealthModalProps> = ({ modal, onClose }) => 
   const [sleepQuality, setSleepQuality] = useState(currentRecord.sleep.qualityScore);
   const [sleepNote, setSleepNote] = useState(currentRecord.sleep.note ?? '');
 
+  // Body state (Berat & Tinggi saja, tanpa lingkar pinggang)
   const [weightInput, setWeightInput] = useState(String(state.profile.weightKg));
   const [heightInput, setHeightInput] = useState(String(state.profile.heightCm));
-  const [waistInput, setWaistInput] = useState(String(state.profile.waistCm));
   const [bodyNote, setBodyNote] = useState('');
 
   const [mealName, setMealName] = useState('');
@@ -147,7 +142,6 @@ export const HealthModals: React.FC<HealthModalProps> = ({ modal, onClose }) => 
     } else if (modal === 'body') {
       setWeightInput(String(state.profile.weightKg));
       setHeightInput(String(state.profile.heightCm));
-      setWaistInput(String(state.profile.waistCm));
       setBodyNote('');
     } else if (modal === 'vitals') {
       setRestingHr(String(currentRecord.vitals.restingHr));
@@ -232,9 +226,8 @@ export const HealthModals: React.FC<HealthModalProps> = ({ modal, onClose }) => 
     e.preventDefault();
     const w = parseFloat(weightInput);
     const h = parseFloat(heightInput);
-    const waist = parseFloat(waistInput);
     if (w > 20 && h > 80) {
-      logBodyMeasurement(w, h, Number.isFinite(waist) ? waist : undefined, bodyNote.trim() || undefined);
+      logBodyMeasurement(w, h, undefined, bodyNote.trim() || undefined);
       onClose();
     }
   };
@@ -291,11 +284,6 @@ export const HealthModals: React.FC<HealthModalProps> = ({ modal, onClose }) => 
     onClose();
   };
 
-  const previewBmi = calculateBmi(
-    parseFloat(weightInput) || state.profile.weightKg,
-    parseFloat(heightInput) || state.profile.heightCm,
-  );
-
   const formatTimer = (secs: number) => {
     const m = String(Math.floor(secs / 60)).padStart(2, '0');
     const s = String(secs % 60).padStart(2, '0');
@@ -333,7 +321,6 @@ export const HealthModals: React.FC<HealthModalProps> = ({ modal, onClose }) => 
             {modal === 'wearable' && <Watch size={20} color="#7dd3fc" />}
             {modal === 'driving' && <Car size={20} color="#7dd3fc" />}
             {modal === 'cycle' && <CalendarHeart size={20} color="#7dd3fc" />}
-            {modal === 'journal' && <BookOpen size={20} color="#7dd3fc" />}
             <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: '#f8fafc' }}>
               {modal === 'steps' && 'Catat Langkah & Pedometer'}
               {modal === 'sleep' && 'Catat Aktivitas Tidur'}
@@ -345,7 +332,6 @@ export const HealthModals: React.FC<HealthModalProps> = ({ modal, onClose }) => 
               {modal === 'wearable' && 'Koneksi Perangkat Wearable'}
               {modal === 'driving' && 'Mode Berkendara & Auto-Deteksi'}
               {modal === 'cycle' && 'Pelacak Siklus Lengkap'}
-              {modal === 'journal' && 'Tambah Catatan Jurnal'}
             </h3>
           </div>
           <button
@@ -530,52 +516,6 @@ export const HealthModals: React.FC<HealthModalProps> = ({ modal, onClose }) => 
               </label>
             </div>
 
-            <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <span className="subtle-label">Lingkar Pinggang (cm)</span>
-              <input
-                type="number"
-                step="0.5"
-                min={45}
-                max={180}
-                className="glass-input"
-                value={waistInput}
-                onChange={(e) => setWaistInput(e.target.value)}
-              />
-            </label>
-
-            <div className="glass-subpanel" style={{ padding: 14 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span className="subtle-label">Pratinjau BMI</span>
-                <span className="glass-badge">{previewBmi.category}</span>
-              </div>
-              <div className="tabular" style={{ fontSize: '1.8rem', fontWeight: 700, marginTop: 4 }}>
-                {previewBmi.bmi}
-              </div>
-              <div
-                style={{
-                  position: 'relative',
-                  height: 6,
-                  borderRadius: 999,
-                  marginTop: 8,
-                  background: 'linear-gradient(90deg, rgba(148,163,184,0.35) 0%, #60a5fa 45%, #818cf8 100%)',
-                }}
-              >
-                <span
-                  style={{
-                    position: 'absolute',
-                    top: -4,
-                    left: `${previewBmi.percentPosition}%`,
-                    transform: 'translateX(-50%)',
-                    width: 14,
-                    height: 14,
-                    borderRadius: '50%',
-                    background: '#f8fafc',
-                    boxShadow: '0 0 10px rgba(125,211,252,0.85)',
-                  }}
-                />
-              </div>
-            </div>
-
             <input
               type="text"
               className="glass-input"
@@ -626,16 +566,17 @@ export const HealthModals: React.FC<HealthModalProps> = ({ modal, onClose }) => 
                   onChange={(e) => setMealName(e.target.value)}
                   required
                 />
-                <select
-                  className="glass-select"
+                <GlassSelect
                   value={mealCat}
-                  onChange={(e) => setMealCat(e.target.value as MealEntry['category'])}
-                >
-                  <option value="Sarapan">Sarapan</option>
-                  <option value="Makan Siang">Makan Siang</option>
-                  <option value="Makan Malam">Makan Malam</option>
-                  <option value="Camilan">Camilan</option>
-                </select>
+                  onChange={(v) => setMealCat(v as MealEntry['category'])}
+                  options={[
+                    { value: 'Sarapan', label: 'Sarapan' },
+                    { value: 'Makan Siang', label: 'Makan Siang' },
+                    { value: 'Makan Malam', label: 'Makan Malam' },
+                    { value: 'Camilan', label: 'Camilan' },
+                  ]}
+                  ariaLabel="Kategori makanan"
+                />
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6 }}>
                 <input type="number" className="glass-input" placeholder="Kkal" value={mealCal} onChange={(e) => setMealCal(e.target.value)} />
@@ -719,16 +660,15 @@ export const HealthModals: React.FC<HealthModalProps> = ({ modal, onClose }) => 
             </div>
 
             <form onSubmit={handleSaveWorkout} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                 <span className="subtle-label">Jenis Olahraga</span>
-                <select className="glass-select" value={wkType} onChange={(e) => setWkType(e.target.value as WorkoutEntry['type'])}>
-                  {Object.keys(WORKOUT_CAL_PER_MIN).map((t) => (
-                    <option key={t} value={t}>
-                      {t}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                <GlassSelect
+                  value={wkType}
+                  onChange={(v) => setWkType(v as WorkoutEntry['type'])}
+                  options={Object.keys(WORKOUT_CAL_PER_MIN).map((t) => ({ value: t, label: t }))}
+                  ariaLabel="Jenis Olahraga"
+                />
+              </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                 <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                   <span className="subtle-label">Durasi (menit)</span>
@@ -811,16 +751,15 @@ export const HealthModals: React.FC<HealthModalProps> = ({ modal, onClose }) => 
               <input type="range" min={5} max={100} value={stress} onChange={(e) => setStress(Number(e.target.value))} className="glass-range" />
             </label>
 
-            <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               <span className="subtle-label">Suasana Hati</span>
-              <select className="glass-select" value={mood} onChange={(e) => setMood(e.target.value as typeof mood)}>
-                <option value="Sangat Baik">Sangat Baik</option>
-                <option value="Baik">Baik</option>
-                <option value="Biasa">Biasa</option>
-                <option value="Lelah">Lelah</option>
-                <option value="Stres">Stres</option>
-              </select>
-            </label>
+              <GlassSelect
+                value={mood}
+                onChange={(v) => setMood(v as typeof mood)}
+                options={['Sangat Baik', 'Baik', 'Biasa', 'Lelah', 'Stres'].map((m) => ({ value: m, label: m }))}
+                ariaLabel="Suasana Hati"
+              />
+            </div>
 
             <button type="submit" className="glass-btn">
               <CheckCircle2 size={16} /> Simpan Tanda Vital
@@ -1052,15 +991,15 @@ export const HealthModals: React.FC<HealthModalProps> = ({ modal, onClose }) => 
                 <input type="number" min={2} max={10} className="glass-input" value={periodLen} onChange={(e) => setPeriodLen(e.target.value)} />
               </label>
             </div>
-            <label style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
               <span className="subtle-label">Intensitas</span>
-              <select className="glass-select" value={cycleFlow} onChange={(e) => setCycleFlow(e.target.value as CycleTrackingState['flowLevel'])}>
-                <option value="Tidak Ada">Tidak Ada</option>
-                <option value="Ringan">Ringan</option>
-                <option value="Sedang">Sedang</option>
-                <option value="Deras">Deras</option>
-              </select>
-            </label>
+              <GlassSelect
+                value={cycleFlow}
+                onChange={(v) => setCycleFlow(v as CycleTrackingState['flowLevel'])}
+                options={['Tidak Ada', 'Ringan', 'Sedang', 'Deras'].map((f) => ({ value: f, label: f }))}
+                ariaLabel="Intensitas"
+              />
+            </div>
             <div>
               <div className="subtle-label" style={{ marginBottom: 6 }}>Gejala & Kondisi</div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
@@ -1101,52 +1040,6 @@ export const HealthModals: React.FC<HealthModalProps> = ({ modal, onClose }) => 
             />
             <button type="submit" className="glass-btn">
               <CheckCircle2 size={16} /> Simpan Siklus
-            </button>
-          </form>
-        )}
-
-        {/* JOURNAL NOTE MODAL */}
-        {modal === 'journal' && (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!journalTitle.trim()) return;
-              addJournalNote({
-                title: journalTitle.trim(),
-                category: journalCat,
-                detail: journalDetail.trim() || 'Catatan aktivitas harian.',
-              });
-              setJournalTitle('');
-              setJournalDetail('');
-              onClose();
-            }}
-            style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
-          >
-            <input
-              type="text"
-              className="glass-input"
-              placeholder="Judul catatan (mis. Lari sore di taman)"
-              value={journalTitle}
-              onChange={(e) => setJournalTitle(e.target.value)}
-              required
-            />
-            <select className="glass-select" value={journalCat} onChange={(e) => setJournalCat(e.target.value as JournalNote['category'])}>
-              <option value="Catatan">Catatan</option>
-              <option value="Aktivitas">Aktivitas</option>
-              <option value="Kesehatan">Kesehatan</option>
-              <option value="Berkendara">Berkendara</option>
-              <option value="Siklus">Siklus</option>
-            </select>
-            <textarea
-              rows={3}
-              className="glass-input"
-              placeholder="Tulis detail kondisi tubuh, energi, atau aktivitasmu hari ini..."
-              value={journalDetail}
-              onChange={(e) => setJournalDetail(e.target.value)}
-              style={{ resize: 'vertical' }}
-            />
-            <button type="submit" className="glass-btn">
-              <CheckCircle2 size={16} /> Simpan ke Jurnal
             </button>
           </form>
         )}

@@ -2,14 +2,9 @@ import React, { useState } from 'react';
 import { TrendingDown, TrendingUp, Sparkles, Moon, Footprints, Droplets, Scale } from 'lucide-react';
 import { useHealth } from '../store/healthStore';
 import { JournalFeed } from '../components/JournalFeed';
-import { ModalType } from '../components/HealthModals';
 import { formatDurationHM, formatNumberID, getShortDayName } from '../utils/calculations';
 
-interface StatistikViewProps {
-  onOpenModal: (m: ModalType) => void;
-}
-
-export const StatistikView: React.FC<StatistikViewProps> = ({ onOpenModal }) => {
+export const StatistikView: React.FC = () => {
   const { state, availableDates } = useHealth();
   const [subTab, setSubTab] = useState<'statistik' | 'jurnal'>('statistik');
   const [selectedMetric, setSelectedMetric] = useState<'steps' | 'calories' | 'water'>('steps');
@@ -43,8 +38,8 @@ export const StatistikView: React.FC<StatistikViewProps> = ({ onOpenModal }) => 
   const maxBar = Math.max(1, ...recordsAsc.map(getMetricValue));
 
   const wValues = weights.map((w) => w.weightKg);
-  const minW = Math.min(...wValues, state.targets.targetWeightKg) - 1;
-  const maxW = Math.max(...wValues, state.targets.targetWeightKg) + 1;
+  const minW = Math.min(...wValues) - 1;
+  const maxW = Math.max(...wValues) + 1;
   const chartW = 340;
   const chartH = 120;
   const padX = 16;
@@ -58,9 +53,6 @@ export const StatistikView: React.FC<StatistikViewProps> = ({ onOpenModal }) => 
     const y = padY + ((maxW - w.weightKg) / Math.max(1, maxW - minW)) * (chartH - padY * 2);
     return { x, y, ...w };
   });
-
-  const targetY =
-    padY + ((maxW - state.targets.targetWeightKg) / Math.max(1, maxW - minW)) * (chartH - padY * 2);
 
   const polylinePoints = weightPoints.map((p) => `${p.x},${p.y}`).join(' ');
   const areaPoints =
@@ -127,7 +119,7 @@ export const StatistikView: React.FC<StatistikViewProps> = ({ onOpenModal }) => 
       </div>
 
       {subTab === 'jurnal' ? (
-        <JournalFeed onOpenModal={onOpenModal} />
+        <JournalFeed />
       ) : (
         <>
 
@@ -186,7 +178,7 @@ export const StatistikView: React.FC<StatistikViewProps> = ({ onOpenModal }) => 
             {weightDelta > 0 ? '+' : ''}
             {formatNumberID(weightDelta, 1)} kg
           </div>
-          <div className="muted-text">target {formatNumberID(state.targets.targetWeightKg, 1)} kg</div>
+          <div className="muted-text">riwayat pengukuran</div>
         </div>
       </div>
 
@@ -299,7 +291,7 @@ export const StatistikView: React.FC<StatistikViewProps> = ({ onOpenModal }) => 
       <div className="glass-card" style={{ padding: 18 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
           <h2 className="section-title">Tren Berat Badan</h2>
-          <span className="muted-text tabular">Target: {formatNumberID(state.targets.targetWeightKg, 1)} kg</span>
+          <span className="muted-text tabular">{weights.length} pengukuran</span>
         </div>
 
         <svg viewBox={`0 0 ${chartW} ${chartH}`} width="100%" style={{ overflow: 'visible' }}>
@@ -309,16 +301,6 @@ export const StatistikView: React.FC<StatistikViewProps> = ({ onOpenModal }) => 
               <stop offset="100%" stopColor="#60a5fa" stopOpacity="0" />
             </linearGradient>
           </defs>
-
-          <line
-            x1={padX}
-            y1={targetY}
-            x2={chartW - padX}
-            y2={targetY}
-            stroke="rgba(147, 197, 253, 0.4)"
-            strokeDasharray="4 4"
-            strokeWidth="1.2"
-          />
 
           {areaPoints && <polygon points={areaPoints} fill="url(#weightArea)" />}
           {polylinePoints && (

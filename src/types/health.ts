@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.1.0';
+export const APP_VERSION = '1.2.0';
 
 export type Gender = 'male' | 'female';
 export type ActivityLevel = 'sedentary' | 'light' | 'moderate' | 'active' | 'very_active';
@@ -30,6 +30,7 @@ export interface WearableState {
   batteryPercent: number;
   liveHr: number;
   lastSyncedAt: string | null;
+  detectedPromptDevice: string | null;
 }
 
 export interface DrivingSession {

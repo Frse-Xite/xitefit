@@ -1,8 +1,9 @@
 # XiteFit — Aplikasi Kesehatan & Kebugaran Glassmorphism
 
-![Version](https://img.shields.io/badge/version-v1.1.0-60a5fa?style=flat-square)
-![Platform](https://img.shields.io/badge/platform-Web%20PWA%20%7C%20Android%20APK-818cf8?style=flat-square)
-![Stack](https://img.shields.io/badge/stack-React%20%2B%20TypeScript%20%2B%20Vite-38bdf8?style=flat-square)
+![Version](https://img.shields.io/badge/version-v1.2.0-60a5fa?style=flat-square)
+![Total Download](https://img.shields.io/github/downloads/Frse-Xite/xitefit/total?label=Total%20Download&style=flat-square&color=38bdf8)
+![Latest Release](https://img.shields.io/github/v/release/Frse-Xite/xitefit?label=Release&style=flat-square&color=818cf8)
+![Platform](https://img.shields.io/badge/platform-Web%20PWA%20%7C%20Android%20APK-64748b?style=flat-square)
 
 **XiteFit** adalah aplikasi pemantau kesehatan dan kebugaran lengkap bertema **Dark Cosmic Glassmorphism** dengan desain bersih, elegan, dan responsif untuk perangkat mobile maupun desktop.
 
@@ -85,5 +86,6 @@ Proyek ini sudah dilengkapi konfigurasi **Capacitor Android** (`capacitor.config
 
 ## Versi & Changelog
 
+- **v1.2.0** — Layar login Google saat instalasi pertama, Beranda lebih bersih (tanpa BMI & target berat badan), Tips & Trik fade otomatis tiap 4 detik dengan progress bar, Heart Pts berbasis sensor wearable + popup deteksi Bluetooth otomatis, Jurnal langkah harian tercatat otomatis tanpa input manual, tab Profil ringkas dengan ikon Pengaturan (gear) & dropdown glassmorphism kustom, serta footer XiteHub Developer.
 - **v1.1.0** — Penambahan Jurnal Aktivitas ala Google Fit, Koneksi Wearable (Bluetooth BLE & cepat), Mode Berkendara dengan deteksi kecepatan otomatis, dan Pelacak Siklus Lengkap.
 - **v1.0.0** — Rilis perdana: UI Dark Cosmic Glassmorphism, pelacak langkah/kalori/jarak/tidur/hidrasi/nutrisi/olahraga/vital, kalkulator BMI/BMR/TDEE, Google Login + auto-backup, ganti foto profil, notifikasi target & ringkasan 00:00, tips kesehatan, dan pipeline release APK.

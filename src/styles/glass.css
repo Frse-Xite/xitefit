@@ -462,6 +462,11 @@ body {
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
+@keyframes tipProgress {
+  from { width: 0%; }
+  to { width: 100%; }
+}
+
 /* Tabular Numbers & Utilities */
 .tabular {
   font-variant-numeric: tabular-nums;

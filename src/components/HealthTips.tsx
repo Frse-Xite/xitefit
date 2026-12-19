@@ -1,120 +1,113 @@
-import React, { useState } from 'react';
-import { Lightbulb, Footprints, Moon, Scale, Utensils } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Lightbulb } from 'lucide-react';
 import { useHealth } from '../store/healthStore';
-import { calculateBmi, formatDurationHM, formatNumberID } from '../utils/calculations';
+import { formatDurationHM, formatNumberID } from '../utils/calculations';
 
-type TipCategory = 'Semua' | 'Aktivitas' | 'Tidur' | 'Berat Badan' | 'Nutrisi';
-
-interface TipItem {
-  id: string;
-  category: Exclude<TipCategory, 'Semua'>;
-  title: string;
-  body: string;
-}
+const ROTATE_MS = 4000;
 
 export const HealthTips: React.FC = () => {
   const { state, currentRecord } = useHealth();
-  const [cat, setCat] = useState<TipCategory>('Semua');
+  const [index, setIndex] = useState(0);
+  const [fading, setFading] = useState(false);
 
-  const bmi = calculateBmi(state.profile.weightKg, state.profile.heightCm);
   const remainingSteps = Math.max(0, state.targets.steps - currentRecord.steps);
   const remainingWater = Math.max(0, state.targets.waterMl - currentRecord.waterMl);
 
-  const tips: TipItem[] = [
+  const tips = [
     {
-      id: 't1',
-      category: 'Aktivitas',
-      title: remainingSteps > 0 ? 'Trik Jalan Santai 15 Menit' : 'Pertahankan Ritme Langkah',
+      title: remainingSteps > 0 ? 'Jalan Cepat 15 Menit' : 'Pertahankan Ritme Langkah',
       body:
         remainingSteps > 0
-          ? `Kamu tinggal ${formatNumberID(remainingSteps)} langkah menuju target. Jalan cepat 15 menit setelah makan membantu menstabilkan gula darah sekaligus menambah ~1.800 langkah.`
-          : 'Target langkah harianmu sudah tercapai. Lakukan peregangan betis & pinggul 5 menit agar pemulihan otot optimal.',
+          ? `Tersisa ${formatNumberID(remainingSteps)} langkah lagi hari ini. Jalan santai 15 menit setelah makan membantu menstabilkan gula darah sekaligus menambah ~1.800 langkah.`
+          : 'Target langkah harianmu sudah tercapai. Lakukan peregangan ringan 5 menit agar pemulihan otot optimal.',
     },
     {
-      id: 't2',
-      category: 'Tidur',
       title: 'Aturan 3-2-1 Sebelum Tidur',
-      body: `Durasi tidur terakhirmu ${formatDurationHM(currentRecord.sleep.durationMinutes)}. Hentikan makan berat 3 jam, kurangi minum 2 jam, dan matikan layar terang 1 jam sebelum tidur untuk meningkatkan fase Deep Sleep.`,
+      body: `Tidur terakhirmu ${formatDurationHM(currentRecord.sleep.durationMinutes)}. Hentikan makan berat 3 jam, kurangi minum 2 jam, dan matikan layar terang 1 jam sebelum tidur.`,
     },
     {
-      id: 't3',
-      category: 'Berat Badan',
-      title: `Strategi BMI ${bmi.bmi} (${bmi.category})`,
-      body:
-        bmi.category === 'Normal'
-          ? 'BMI kamu berada di rentang ideal. Fokus pada asupan protein 1,2–1,6 g/kg berat badan dan latihan kekuatan 2–3x seminggu untuk menjaga massa otot.'
-          : 'Timbang berat badan di jam yang sama setiap pagi setelah bangun tidur agar tren berat badan di grafik lebih akurat dan tidak terpengaruh fluktuasi cairan.',
-    },
-    {
-      id: 't4',
-      category: 'Nutrisi',
-      title: remainingWater > 0 ? 'Jadwal Hidrasi Bertahap' : 'Hidrasi Harian Optimal',
+      title: remainingWater > 0 ? 'Hidrasi Bertahap' : 'Hidrasi Harian Terpenuhi',
       body:
         remainingWater > 0
-          ? `Masih tersisa ${formatNumberID(remainingWater)} ml dari target air hari ini. Minum 1 gelas (250 ml) sebelum setiap makan membantu hidrasi sekaligus mencegah makan berlebihan.`
-          : 'Kebutuhan cairanmu sudah terpenuhi hari ini. Pertahankan asupan elektrolit alami dari buah atau air mineral.',
+          ? `Masih tersisa ${formatNumberID(remainingWater)} ml dari target air hari ini. Minum 1 gelas sebelum makan membantu hidrasi dan kontrol porsi.`
+          : 'Kebutuhan cairanmu hari ini sudah terpenuhi dengan baik. Pertahankan pola minum teratur.',
+    },
+    {
+      title: 'Waktu Terbaik Menimbang Badan',
+      body: 'Timbang berat badan di jam yang sama setiap pagi setelah bangun tidur agar grafik perkembangan berat badan lebih akurat dan konsisten.',
     },
   ];
 
-  const filtered = cat === 'Semua' ? tips : tips.filter((t) => t.category === cat);
+  useEffect(() => {
+    const interval = window.setInterval(() => {
+      setFading(true);
+      window.setTimeout(() => {
+        setIndex((prev) => (prev + 1) % tips.length);
+        setFading(false);
+      }, 260);
+    }, ROTATE_MS);
+    return () => window.clearInterval(interval);
+  }, [tips.length]);
 
-  const renderIcon = (c: TipItem['category']) => {
-    if (c === 'Aktivitas') return <Footprints size={15} color="#7dd3fc" />;
-    if (c === 'Tidur') return <Moon size={15} color="#7dd3fc" />;
-    if (c === 'Berat Badan') return <Scale size={15} color="#7dd3fc" />;
-    return <Utensils size={15} color="#7dd3fc" />;
-  };
+  const activeTip = tips[index % tips.length];
 
   return (
-    <div className="glass-card" style={{ padding: 18 }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <Lightbulb size={18} color="#7dd3fc" />
-          <h2 className="section-title">Tips & Trik Kesehatan</h2>
+    <div
+      className="glass-card"
+      style={{ padding: '15px 17px', overflow: 'hidden', cursor: 'pointer' }}
+      onClick={() => {
+        setFading(true);
+        window.setTimeout(() => {
+          setIndex((prev) => (prev + 1) % tips.length);
+          setFading(false);
+        }, 180);
+      }}
+      title="Ketuk untuk tips berikutnya"
+    >
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+          <Lightbulb size={16} color="#93c5fd" />
+          <span style={{ fontWeight: 700, fontSize: '0.88rem', color: '#f8fafc' }}>Tips & Trik</span>
         </div>
-        <span className="muted-text">Personal</span>
+        <span className="muted-text tabular">
+          {index + 1}/{tips.length}
+        </span>
       </div>
 
-      {/* Category Pills */}
-      <div style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 8, marginBottom: 8 }}>
-        {(['Semua', 'Aktivitas', 'Tidur', 'Berat Badan', 'Nutrisi'] as TipCategory[]).map((c) => {
-          const active = cat === c;
-          return (
-            <button
-              key={c}
-              type="button"
-              onClick={() => setCat(c)}
-              style={{
-                whiteSpace: 'nowrap',
-                border: '1px solid',
-                borderColor: active ? 'rgba(147, 197, 253, 0.38)' : 'rgba(255,255,255,0.1)',
-                background: active ? 'rgba(96, 165, 250, 0.18)' : 'rgba(255,255,255,0.04)',
-                color: active ? '#e0f2fe' : 'rgba(203, 213, 225, 0.72)',
-                borderRadius: 999,
-                padding: '5px 11px',
-                fontSize: '0.73rem',
-                fontWeight: 600,
-                cursor: 'pointer',
-              }}
-            >
-              {c}
-            </button>
-          );
-        })}
+      <div
+        style={{
+          minHeight: 62,
+          opacity: fading ? 0 : 1,
+          transform: fading ? 'translateY(3px)' : 'translateY(0)',
+          transition: 'opacity 0.28s ease, transform 0.28s ease',
+        }}
+      >
+        <div style={{ fontWeight: 600, fontSize: '0.86rem', color: '#e0f2fe', marginBottom: 4 }}>
+          {activeTip.title}
+        </div>
+        <p className="subtle-label" style={{ margin: 0, lineHeight: 1.5 }}>
+          {activeTip.body}
+        </p>
       </div>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-        {filtered.map((item) => (
-          <div key={item.id} className="glass-subpanel" style={{ padding: '12px 14px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 5 }}>
-              {renderIcon(item.category)}
-              <span style={{ fontWeight: 700, fontSize: '0.86rem', color: '#f8fafc' }}>{item.title}</span>
-            </div>
-            <p className="subtle-label" style={{ margin: 0, lineHeight: 1.5 }}>
-              {item.body}
-            </p>
-          </div>
-        ))}
+      {/* 4-second animated loading bar */}
+      <div
+        style={{
+          height: 3,
+          borderRadius: 999,
+          background: 'rgba(255, 255, 255, 0.1)',
+          marginTop: 12,
+          overflow: 'hidden',
+        }}
+      >
+        <div
+          key={index}
+          style={{
+            height: '100%',
+            background: 'var(--gradient-brand)',
+            animation: `tipProgress ${ROTATE_MS}ms linear forwards`,
+          }}
+        />
       </div>
     </div>
   );

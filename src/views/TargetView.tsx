@@ -147,24 +147,6 @@ export const TargetView: React.FC = () => {
             className="glass-range"
           />
         </label>
-
-        <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-            <span className="subtle-label">Target Berat Badan</span>
-            <span className="tabular" style={{ fontWeight: 700, color: '#f8fafc' }}>
-              {formatNumberID(targets.targetWeightKg, 1)} kg
-            </span>
-          </div>
-          <input
-            type="range"
-            min={40}
-            max={120}
-            step={0.5}
-            value={targets.targetWeightKg}
-            onChange={(e) => updateTargets({ targetWeightKg: Number(e.target.value) })}
-            className="glass-range"
-          />
-        </label>
       </div>
 
       {/* Daily Healthy Habits */}

@@ -1,19 +1,9 @@
 import React, { useState } from 'react';
-import {
-  BookOpen,
-  Dumbbell,
-  Car,
-  Moon,
-  Utensils,
-  Plus,
-  Trash2,
-  FileText,
-} from 'lucide-react';
+import { BookOpen, Dumbbell, Car, Moon, Utensils, Footprints } from 'lucide-react';
 import { useHealth } from '../store/healthStore';
-import { formatDateLabel, formatDurationHM } from '../utils/calculations';
-import { ModalType } from './HealthModals';
+import { formatDateLabel, formatDurationHM, formatNumberID } from '../utils/calculations';
 
-type FilterType = 'Semua' | 'Olahraga' | 'Berkendara' | 'Tidur' | 'Nutrisi' | 'Catatan';
+type FilterType = 'Semua' | 'Langkah' | 'Olahraga' | 'Berkendara' | 'Tidur' | 'Nutrisi';
 
 interface TimelineItem {
   id: string;
@@ -22,20 +12,66 @@ interface TimelineItem {
   title: string;
   subtitle: string;
   metric: string;
-  removableNoteId?: string;
 }
 
-interface JournalFeedProps {
-  onOpenModal: (m: ModalType) => void;
+/**
+ * Automatically groups contiguous active hours from hourlyActivity into walking journal sessions
+ * (e.g. 07:00 - 09:00 Jalan Pagi, 13:00 - 16:00 Jalan Siang) with zero manual input needed.
+ */
+function buildAutoStepSessions(hourly: number[], totalSteps: number, dateKey: string): TimelineItem[] {
+  const totalWeight = hourly.reduce((sum, v) => sum + (v > 10 ? v : 0), 0);
+  if (totalWeight <= 0 || totalSteps <= 0) return [];
+
+  const sessions: { startH: number; endH: number; weight: number }[] = [];
+  let current: { startH: number; endH: number; weight: number } | null = null;
+
+  hourly.forEach((val, hr) => {
+    if (val >= 14) {
+      if (!current) {
+        current = { startH: hr, endH: hr + 1, weight: val };
+      } else if (hr - current.startH >= 3) {
+        // Split long spans into natural 3-hour blocks (Pagi / Siang / Sore)
+        sessions.push(current);
+        current = { startH: hr, endH: hr + 1, weight: val };
+      } else {
+        current.endH = hr + 1;
+        current.weight += val;
+      }
+    } else if (current) {
+      sessions.push(current);
+      current = null;
+    }
+  });
+  if (current) sessions.push(current);
+
+  return sessions.map((s, idx) => {
+    const estSteps = Math.max(180, Math.round((s.weight / totalWeight) * totalSteps));
+    const startStr = `${String(s.startH).padStart(2, '0')}:00`;
+    const endStr = `${String(Math.min(23, s.endH)).padStart(2, '0')}:00`;
+    const label =
+      s.startH < 11 ? 'Jalan Pagi (Otomatis)' : s.startH < 15 ? 'Jalan Siang (Otomatis)' : s.startH < 19 ? 'Jalan Sore (Otomatis)' : 'Jalan Malam (Otomatis)';
+
+    return {
+      id: `auto_step_${dateKey}_${idx}`,
+      type: 'Langkah',
+      time: startStr,
+      title: label,
+      subtitle: `${startStr} – ${endStr} • Tercatat otomatis dari aktivitas langkah`,
+      metric: `${formatNumberID(estSteps)} langkah`,
+    };
+  });
 }
 
-export const JournalFeed: React.FC<JournalFeedProps> = ({ onOpenModal }) => {
-  const { state, currentRecord, removeJournalNote } = useHealth();
+export const JournalFeed: React.FC = () => {
+  const { state, currentRecord } = useHealth();
   const [filter, setFilter] = useState<FilterType>('Semua');
 
   const items: TimelineItem[] = [];
 
-  // Workouts
+  // 1. Automatic walking / step sessions derived from hourly activity
+  items.push(...buildAutoStepSessions(currentRecord.hourlyActivity, currentRecord.steps, currentRecord.date));
+
+  // 2. Workouts
   currentRecord.workouts.forEach((w) => {
     items.push({
       id: `j_wk_${w.id}`,
@@ -43,11 +79,11 @@ export const JournalFeed: React.FC<JournalFeedProps> = ({ onOpenModal }) => {
       time: w.time,
       title: w.type,
       subtitle: `${w.durationMinutes} menit${w.distanceKm ? ` • ${w.distanceKm} km` : ''}`,
-      metric: `${w.caloriesBurned} kcal • +${w.heartPts} Pts`,
+      metric: `${w.caloriesBurned} kcal`,
     });
   });
 
-  // Driving sessions for selected date
+  // 3. Driving sessions
   state.driving.sessions
     .filter((s) => s.date === state.selectedDate)
     .forEach((d) => {
@@ -61,7 +97,7 @@ export const JournalFeed: React.FC<JournalFeedProps> = ({ onOpenModal }) => {
       });
     });
 
-  // Sleep
+  // 4. Sleep
   items.push({
     id: `j_sleep_${currentRecord.date}`,
     type: 'Tidur',
@@ -71,7 +107,7 @@ export const JournalFeed: React.FC<JournalFeedProps> = ({ onOpenModal }) => {
     metric: formatDurationHM(currentRecord.sleep.durationMinutes),
   });
 
-  // Meals
+  // 5. Meals
   currentRecord.meals.forEach((m) => {
     items.push({
       id: `j_meal_${m.id}`,
@@ -83,32 +119,16 @@ export const JournalFeed: React.FC<JournalFeedProps> = ({ onOpenModal }) => {
     });
   });
 
-  // Manual Journal Notes
-  state.journalNotes
-    .filter((n) => n.date === state.selectedDate)
-    .forEach((n) => {
-      items.push({
-        id: `j_note_${n.id}`,
-        type: 'Catatan',
-        time: n.time,
-        title: n.title,
-        subtitle: n.detail,
-        metric: n.category,
-        removableNoteId: n.id,
-      });
-    });
-
-  // Sort newest time first
   items.sort((a, b) => b.time.localeCompare(a.time));
 
   const visible = filter === 'Semua' ? items : items.filter((i) => i.type === filter);
 
   const renderIcon = (t: TimelineItem['type']) => {
+    if (t === 'Langkah') return <Footprints size={16} color="#93c5fd" />;
     if (t === 'Olahraga') return <Dumbbell size={16} color="#93c5fd" />;
     if (t === 'Berkendara') return <Car size={16} color="#93c5fd" />;
     if (t === 'Tidur') return <Moon size={16} color="#93c5fd" />;
-    if (t === 'Nutrisi') return <Utensils size={16} color="#93c5fd" />;
-    return <FileText size={16} color="#93c5fd" />;
+    return <Utensils size={16} color="#93c5fd" />;
   };
 
   return (
@@ -118,22 +138,14 @@ export const JournalFeed: React.FC<JournalFeedProps> = ({ onOpenModal }) => {
           <BookOpen size={18} color="#93c5fd" />
           <div>
             <h2 className="section-title">Jurnal {formatDateLabel(state.selectedDate)}</h2>
-            <div className="muted-text">{items.length} aktivitas tercatat</div>
+            <div className="muted-text">{items.length} aktivitas tercatat otomatis</div>
           </div>
         </div>
-        <button
-          type="button"
-          className="glass-pill"
-          onClick={() => onOpenModal('journal')}
-          style={{ fontSize: '0.75rem', padding: '6px 12px' }}
-        >
-          <Plus size={13} /> Catat Jurnal
-        </button>
       </div>
 
       {/* Filter Pills */}
-      <div style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 4 }}>
-        {(['Semua', 'Olahraga', 'Berkendara', 'Tidur', 'Nutrisi', 'Catatan'] as FilterType[]).map((f) => {
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, paddingBottom: 2 }}>
+        {(['Semua', 'Langkah', 'Olahraga', 'Berkendara', 'Tidur', 'Nutrisi'] as FilterType[]).map((f) => {
           const active = filter === f;
           return (
             <button
@@ -201,18 +213,8 @@ export const JournalFeed: React.FC<JournalFeedProps> = ({ onOpenModal }) => {
                 <div className="subtle-label" style={{ marginTop: 3, lineHeight: 1.45 }}>
                   {item.subtitle}
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 6 }}>
+                <div style={{ marginTop: 6 }}>
                   <span className="glass-badge tabular">{item.metric}</span>
-                  {item.removableNoteId && (
-                    <button
-                      type="button"
-                      onClick={() => removeJournalNote(item.removableNoteId!)}
-                      aria-label="Hapus catatan"
-                      style={{ background: 'transparent', border: 'none', color: 'rgba(203,213,225,0.55)', cursor: 'pointer' }}
-                    >
-                      <Trash2 size={14} />
-                    </button>
-                  )}
                 </div>
               </div>
             </div>

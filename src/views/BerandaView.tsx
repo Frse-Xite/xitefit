@@ -20,7 +20,7 @@ import { HealthTips } from '../components/HealthTips';
 import { WearableAndDrivingBar } from '../components/WearableAndDrivingBar';
 import { CycleCard } from '../components/CycleCard';
 import { ModalType } from '../components/HealthModals';
-import { calculateBmi, formatDurationHM, formatNumberID } from '../utils/calculations';
+import { formatDurationHM, formatNumberID } from '../utils/calculations';
 
 interface BerandaViewProps {
   onOpenModal: (modal: ModalType) => void;
@@ -29,9 +29,8 @@ interface BerandaViewProps {
 
 export const BerandaView: React.FC<BerandaViewProps> = ({ onOpenModal, onGoStatistik }) => {
   const { state, currentRecord, addWater } = useHealth();
-  const { targets, profile } = state;
+  const { targets, profile, wearable } = state;
 
-  const bmi = calculateBmi(profile.weightKg, profile.heightCm);
   const waterPct = Math.min(100, Math.round((currentRecord.waterMl / Math.max(1, targets.waterMl)) * 100));
 
   const totalMealCal = currentRecord.meals.reduce((s, m) => s + m.calories, 0);
@@ -52,7 +51,7 @@ export const BerandaView: React.FC<BerandaViewProps> = ({ onOpenModal, onGoStati
         onOpenStepModal={() => onOpenModal('steps')}
       />
 
-      {/* 2x2 Primary Activity Grid (Mockup-matched subtle icons, crisp white typography) */}
+      {/* 2x2 Primary Activity Grid */}
       <div
         style={{
           display: 'grid',
@@ -61,6 +60,7 @@ export const BerandaView: React.FC<BerandaViewProps> = ({ onOpenModal, onGoStati
           marginBottom: '16px',
         }}
       >
+        {/* Kalori */}
         <div
           className="glass-card glass-card-interactive"
           onClick={() => onOpenModal('workout')}
@@ -83,6 +83,7 @@ export const BerandaView: React.FC<BerandaViewProps> = ({ onOpenModal, onGoStati
           </div>
         </div>
 
+        {/* Jarak */}
         <div
           className="glass-card glass-card-interactive"
           onClick={() => onOpenModal('steps')}
@@ -106,9 +107,10 @@ export const BerandaView: React.FC<BerandaViewProps> = ({ onOpenModal, onGoStati
           </div>
         </div>
 
+        {/* Heart Pts — requires wearable heart rate sensor */}
         <div
           className="glass-card glass-card-interactive"
-          onClick={() => onOpenModal('vitals')}
+          onClick={() => onOpenModal(wearable.connected ? 'vitals' : 'wearable')}
           style={{ padding: '16px', display: 'flex', alignItems: 'center', gap: '13px' }}
         >
           <HeartPulse
@@ -120,14 +122,26 @@ export const BerandaView: React.FC<BerandaViewProps> = ({ onOpenModal, onGoStati
               filter: 'drop-shadow(0 0 8px rgba(94, 234, 212, 0.45))',
             }}
           />
-          <div>
-            <div className="tabular" style={{ fontSize: '1.38rem', fontWeight: 700, lineHeight: 1.15 }}>
-              {formatNumberID(currentRecord.heartPts)}
-            </div>
-            <div className="subtle-label">Heart Pts</div>
+          <div style={{ minWidth: 0 }}>
+            {wearable.connected ? (
+              <>
+                <div className="tabular" style={{ fontSize: '1.38rem', fontWeight: 700, lineHeight: 1.15 }}>
+                  {formatNumberID(currentRecord.heartPts)}
+                </div>
+                <div className="subtle-label">Heart Pts</div>
+              </>
+            ) : (
+              <>
+                <div style={{ fontSize: '0.82rem', fontWeight: 700, lineHeight: 1.25, color: '#e0f2fe' }}>
+                  Hubungkan wearable
+                </div>
+                <div className="muted-text">Heart Pts</div>
+              </>
+            )}
           </div>
         </div>
 
+        {/* Move Time */}
         <div
           className="glass-card glass-card-interactive"
           onClick={() => onOpenModal('workout')}
@@ -155,6 +169,11 @@ export const BerandaView: React.FC<BerandaViewProps> = ({ onOpenModal, onGoStati
       {/* Aktivitas Hari Ini Chart */}
       <HourlyActivityChart data={currentRecord.hourlyActivity} onSeeMore={onGoStatistik} />
 
+      {/* Tips & Trik (1 by 1 fade every 4s with loading bar) */}
+      <div style={{ marginBottom: 14 }}>
+        <HealthTips />
+      </div>
+
       {/* Wearable & Mode Berkendara Auto-Detect */}
       <WearableAndDrivingBar onOpenModal={onOpenModal} />
 
@@ -164,7 +183,7 @@ export const BerandaView: React.FC<BerandaViewProps> = ({ onOpenModal, onGoStati
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          margin: '18px 2px 10px',
+          margin: '16px 2px 10px',
         }}
       >
         <h2 className="section-title">Ringkasan Kesehatan</h2>
@@ -195,17 +214,7 @@ export const BerandaView: React.FC<BerandaViewProps> = ({ onOpenModal, onGoStati
           </div>
         </div>
 
-        {/* Cohesive monochrome-blue Sleep Stages Bar */}
-        <div
-          style={{
-            display: 'flex',
-            height: 7,
-            borderRadius: 999,
-            overflow: 'hidden',
-            gap: 2,
-            marginBottom: 8,
-          }}
-        >
+        <div style={{ display: 'flex', height: 7, borderRadius: 999, overflow: 'hidden', gap: 2, marginBottom: 8 }}>
           <div style={{ width: `${(sleep.deepMinutes / sleepTotal) * 100}%`, background: '#4f46e5' }} />
           <div style={{ width: `${(sleep.remMinutes / sleepTotal) * 100}%`, background: '#60a5fa' }} />
           <div style={{ width: `${(sleep.lightMinutes / sleepTotal) * 100}%`, background: '#7dd3fc' }} />
@@ -218,33 +227,28 @@ export const BerandaView: React.FC<BerandaViewProps> = ({ onOpenModal, onGoStati
         </div>
       </div>
 
-      {/* Berat & Tinggi Badan + Hidrasi */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: '1fr 1fr',
-          gap: '12px',
-          marginBottom: '12px',
-        }}
-      >
+      {/* Berat & Tinggi Badan (Tanpa BMI di Beranda) + Hidrasi */}
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '12px' }}>
         <div
           className="glass-card glass-card-interactive"
           onClick={() => onOpenModal('body')}
-          style={{ padding: '15px' }}
+          style={{ padding: '15px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}
         >
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
             <Scale size={18} color="#93c5fd" />
-            <span className="glass-badge">BMI {bmi.bmi}</span>
+            <span className="muted-text">Tubuh</span>
           </div>
-          <div className="tabular" style={{ fontSize: '1.28rem', fontWeight: 700 }}>
-            {formatNumberID(profile.weightKg, 1)}{' '}
-            <span style={{ fontSize: '0.78rem', fontWeight: 500, color: 'rgba(226,232,240,0.72)' }}>kg</span>
+          <div>
+            <div className="tabular" style={{ fontSize: '1.28rem', fontWeight: 700 }}>
+              {formatNumberID(profile.weightKg, 1)}{' '}
+              <span style={{ fontSize: '0.78rem', fontWeight: 500, color: 'rgba(226,232,240,0.72)' }}>kg</span>
+            </div>
+            <div className="subtle-label tabular" style={{ marginTop: 4 }}>
+              Tinggi {profile.heightCm} cm
+            </div>
           </div>
-          <div className="subtle-label tabular" style={{ marginTop: 2 }}>
-            Tinggi {profile.heightCm} cm
-          </div>
-          <div className="muted-text" style={{ marginTop: 6 }}>
-            Kategori: <strong style={{ color: '#e2e8f0' }}>{bmi.category}</strong>
+          <div className="muted-text" style={{ marginTop: 8 }}>
+            Ketuk perbarui
           </div>
         </div>
 
@@ -258,23 +262,8 @@ export const BerandaView: React.FC<BerandaViewProps> = ({ onOpenModal, onGoStati
               {formatNumberID(currentRecord.waterMl)}{' '}
               <span style={{ fontSize: '0.78rem', fontWeight: 500, color: 'rgba(226,232,240,0.72)' }}>ml</span>
             </div>
-            <div
-              style={{
-                height: 6,
-                borderRadius: 999,
-                background: 'rgba(255,255,255,0.1)',
-                marginTop: 7,
-                overflow: 'hidden',
-              }}
-            >
-              <div
-                style={{
-                  width: `${waterPct}%`,
-                  height: '100%',
-                  background: 'var(--gradient-brand)',
-                  transition: 'width 0.35s ease',
-                }}
-              />
+            <div style={{ height: 6, borderRadius: 999, background: 'rgba(255,255,255,0.1)', marginTop: 7, overflow: 'hidden' }}>
+              <div style={{ width: `${waterPct}%`, height: '100%', background: 'var(--gradient-brand)', transition: 'width 0.35s ease' }} />
             </div>
           </div>
           <div style={{ display: 'flex', gap: 6, marginTop: 10 }}>
@@ -337,42 +326,21 @@ export const BerandaView: React.FC<BerandaViewProps> = ({ onOpenModal, onGoStati
             <span className="muted-text"> / {formatNumberID(targets.intakeCalories)} kcal</span>
           </div>
         </div>
-        <div
-          style={{
-            height: 6,
-            borderRadius: 999,
-            background: 'rgba(255,255,255,0.1)',
-            overflow: 'hidden',
-            marginBottom: 10,
-          }}
-        >
-          <div
-            style={{
-              width: `${mealPct}%`,
-              height: '100%',
-              background: 'var(--gradient-brand)',
-              transition: 'width 0.35s ease',
-            }}
-          />
+        <div style={{ height: 6, borderRadius: 999, background: 'rgba(255,255,255,0.1)', overflow: 'hidden', marginBottom: 10 }}>
+          <div style={{ width: `${mealPct}%`, height: '100%', background: 'var(--gradient-brand)', transition: 'width 0.35s ease' }} />
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, textAlign: 'center' }}>
           <div className="glass-subpanel" style={{ padding: '7px 4px' }}>
             <div className="muted-text">Karbo</div>
-            <div className="tabular" style={{ fontWeight: 700, fontSize: '0.88rem', color: '#f8fafc' }}>
-              {totalCarbs}g
-            </div>
+            <div className="tabular" style={{ fontWeight: 700, fontSize: '0.88rem', color: '#f8fafc' }}>{totalCarbs}g</div>
           </div>
           <div className="glass-subpanel" style={{ padding: '7px 4px' }}>
             <div className="muted-text">Protein</div>
-            <div className="tabular" style={{ fontWeight: 700, fontSize: '0.88rem', color: '#f8fafc' }}>
-              {totalProtein}g
-            </div>
+            <div className="tabular" style={{ fontWeight: 700, fontSize: '0.88rem', color: '#f8fafc' }}>{totalProtein}g</div>
           </div>
           <div className="glass-subpanel" style={{ padding: '7px 4px' }}>
             <div className="muted-text">Lemak</div>
-            <div className="tabular" style={{ fontWeight: 700, fontSize: '0.88rem', color: '#f8fafc' }}>
-              {totalFat}g
-            </div>
+            <div className="tabular" style={{ fontWeight: 700, fontSize: '0.88rem', color: '#f8fafc' }}>{totalFat}g</div>
           </div>
         </div>
       </div>
@@ -393,15 +361,13 @@ export const BerandaView: React.FC<BerandaViewProps> = ({ onOpenModal, onGoStati
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6, textAlign: 'center' }}>
           <div className="glass-subpanel" style={{ padding: '8px 4px' }}>
             <div className="muted-text">BPM</div>
-            <div className="tabular" style={{ fontWeight: 700, color: '#f8fafc' }}>
-              {currentRecord.vitals.restingHr}
+            <div className="tabular" style={{ fontWeight: 700, color: '#f8fafc', fontSize: wearable.connected ? '0.95rem' : '0.72rem' }}>
+              {wearable.connected ? wearable.liveHr : 'Wearable'}
             </div>
           </div>
           <div className="glass-subpanel" style={{ padding: '8px 4px' }}>
             <div className="muted-text">SpO2</div>
-            <div className="tabular" style={{ fontWeight: 700, color: '#f8fafc' }}>
-              {currentRecord.vitals.spo2}%
-            </div>
+            <div className="tabular" style={{ fontWeight: 700, color: '#f8fafc' }}>{currentRecord.vitals.spo2}%</div>
           </div>
           <div className="glass-subpanel" style={{ padding: '8px 4px' }}>
             <div className="muted-text">Tensi</div>
@@ -411,9 +377,7 @@ export const BerandaView: React.FC<BerandaViewProps> = ({ onOpenModal, onGoStati
           </div>
           <div className="glass-subpanel" style={{ padding: '8px 4px' }}>
             <div className="muted-text">Stres</div>
-            <div className="tabular" style={{ fontWeight: 700, color: '#f8fafc' }}>
-              {currentRecord.vitals.stressLevel}
-            </div>
+            <div className="tabular" style={{ fontWeight: 700, color: '#f8fafc' }}>{currentRecord.vitals.stressLevel}</div>
           </div>
         </div>
       </div>
@@ -422,7 +386,7 @@ export const BerandaView: React.FC<BerandaViewProps> = ({ onOpenModal, onGoStati
       <CycleCard onOpenModal={onOpenModal} />
 
       {/* Quick Action Bar */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: '16px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
         <button type="button" className="glass-btn" onClick={() => onOpenModal('workout')} style={{ width: '100%' }}>
           <Dumbbell size={16} /> <Plus size={14} /> Olahraga
         </button>
@@ -435,9 +399,6 @@ export const BerandaView: React.FC<BerandaViewProps> = ({ onOpenModal, onGoStati
           <Wind size={16} color="#93c5fd" /> Napas 4-7-8
         </button>
       </div>
-
-      {/* Tips & Trik Kesehatan */}
-      <HealthTips />
     </div>
   );
 };
