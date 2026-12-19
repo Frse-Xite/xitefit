@@ -1,6 +1,6 @@
 # XiteFit — Aplikasi Kesehatan & Kebugaran Glassmorphism
 
-![Version](https://img.shields.io/badge/version-v1.4.0-60a5fa?style=flat-square)
+![Version](https://img.shields.io/badge/version-v1.0.0--beta.1%20(Beta%20Batch%201)-60a5fa?style=flat-square)
 ![Open Source](https://img.shields.io/badge/Open%20Source-MIT%20License-38bdf8?style=flat-square)
 ![Total Download](https://img.shields.io/github/downloads/Frse-Xite/xitefit/total?label=Total%20Download&style=flat-square&color=818cf8)
 ![Latest Release](https://img.shields.io/github/v/release/Frse-Xite/xitefit?label=Release&style=flat-square&color=64748b)
@@ -48,11 +48,7 @@ Seluruh proses *build* dan penandatanganan APK rilis (`v1/v2/v3` + `zipalign`) d
 
 ## Riwayat Versi
 
-- **v1.4.0** — 100% lokal tanpa login & backup cloud, penghitung langkah otomatis dari sensor gerakan (`DeviceMotion`), penghapusan total istilah BMI, perbaikan portal dropdown Pengaturan, dan distribusi penuh via GitHub Releases.
-- **v1.3.0** — Rilis resmi Open Source (MIT License), perizinan perangkat di awal, pemilih tanggal khusus di Statistik.
-- **v1.2.0** — Tips & Trik fade 4 detik dengan progress bar, Heart Pts berbasis wearable, Jurnal otomatis, dan modal Pengaturan.
-- **v1.1.0** — Jurnal Aktivitas, Koneksi Wearable BLE, Mode Berkendara otomatis, dan Pelacak Siklus Lengkap.
-- **v1.0.0** — Rilis perdana Dark Cosmic Glassmorphism XiteFit.
+- **v1.0.0-beta.1 (Beta Batch 1)** — Rilis publik perdana APK Android via GitHub Releases: 100% lokal tanpa login, sensor langkah otomatis, Heart Pts berbasis wearable BLE, Jurnal Aktivitas otomatis, tidur, hidrasi, nutrisi, pelacak siklus lengkap, Mode Berkendara auto-deteksi, Tips fade 4 detik, modal Pengaturan dengan portal dropdown glassmorphism, dan Open Source (MIT License).
 
 ---
 

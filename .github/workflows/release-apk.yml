@@ -125,14 +125,16 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          name: XiteFit ${{ steps.ver.outputs.tag }}
+          name: ${{ contains(steps.ver.outputs.tag, 'beta') && format('XiteFit Beta Batch 1 ({0})', steps.ver.outputs.tag) || format('XiteFit {0}', steps.ver.outputs.tag) }}
+          prerelease: ${{ contains(steps.ver.outputs.tag, 'beta') }}
           body: |
             ## XiteFit ${{ steps.ver.outputs.tag }} — Release Android APK
             - Tema Dark Cosmic Glassmorphism yang selaras dan bersih
-            - Pelacak Langkah, Kalori, Jarak, Heart Pts, Move Time, dan Grafik 24 Jam
-            - Aktivitas Tidur (Deep, REM, Ringan), Hidrasi, Nutrisi & Makro, Olahraga + Live Timer
-            - Input Berat & Tinggi Badan + Kalkulator BMI, BMR, TDEE, Lemak Tubuh, dan Berat Ideal
-            - Login Google untuk Backup Otomatis + Foto Profil (Google / Kustom)
-            - Notifikasi Target Tercapai & Ringkasan Otomatis Jam 00:00
-            - Tips & Trik Kesehatan Personal
+            - 100% lokal tanpa login — data tersimpan aman di perangkat
+            - Penghitung langkah otomatis dari sensor gerakan + Grafik 24 Jam
+            - Heart Pts berbasis wearable Bluetooth BLE + popup deteksi otomatis
+            - Jurnal Aktivitas otomatis, Tidur (Deep, REM, Ringan), Hidrasi, Nutrisi & Makro, Pelacak Siklus Lengkap
+            - Mode Berkendara dengan deteksi kecepatan otomatis
+            - Tips & Trik bergantian otomatis tiap 4 detik + Notifikasi target & ringkasan 00:00
+            - Open Source (MIT License) — XiteHub Developer
           files: XiteFit-v${{ steps.ver.outputs.version }}-release.apk

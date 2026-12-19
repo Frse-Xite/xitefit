@@ -1,7 +1,7 @@
 {
   "name": "xitefit",
   "private": true,
-  "version": "1.4.0",
+  "version": "1.0.0-beta.1",
   "license": "MIT",
   "type": "module",
   "description": "Aplikasi kesehatan & kebugaran lengkap bertema Glassmorphism (XiteFit)",

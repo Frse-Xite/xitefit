@@ -156,19 +156,21 @@ export const StepRing: React.FC<StepRingProps> = ({ steps, targetSteps, isDrivin
           >
             {percent}% dari {formatNumberID(targetSteps)}
           </div>
-          <span
-            style={{
-              marginTop: 8,
-              fontSize: '0.67rem',
-              color: '#93c5fd',
-              background: 'rgba(96, 165, 250, 0.12)',
-              border: '1px solid rgba(147, 197, 253, 0.24)',
-              padding: '2px 9px',
-              borderRadius: 999,
-            }}
-          >
-            {isDriving ? 'Berkendara • Dijeda' : 'Sensor Otomatis'}
-          </span>
+          {isDriving && (
+            <span
+              style={{
+                marginTop: 8,
+                fontSize: '0.67rem',
+                color: '#93c5fd',
+                background: 'rgba(96, 165, 250, 0.14)',
+                border: '1px solid rgba(147, 197, 253, 0.28)',
+                padding: '2px 9px',
+                borderRadius: 999,
+              }}
+            >
+              Berkendara • Dijeda
+            </span>
+          )}
         </div>
       </div>
     </div>
