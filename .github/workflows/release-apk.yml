@@ -85,10 +85,10 @@ jobs:
             echo "KEY_PASS=xitefit123" >> "$GITHUB_ENV"
           fi
 
-      - name: Configure Gradle Signing, Version & Android Permissions
+      - name: Configure Android Version & Permissions
         run: |
           python3 - <<'PY'
-          import os, re
+          import re
 
           version = "${{ steps.ver.outputs.version }}"
           run_num = "${{ github.run_number }}"
@@ -99,29 +99,6 @@ jobs:
 
           g = re.sub(r'versionName\s+"[^"]+"', f'versionName "{version}"', g)
           g = re.sub(r'versionCode\s+\d+', f'versionCode {run_num}', g)
-
-          signing_block = """
-              signingConfigs {
-                  release {
-                      storeFile file("xitefit-release.keystore")
-                      storePassword System.getenv("KS_PASS")
-                      keyAlias System.getenv("KS_ALIAS")
-                      keyPassword System.getenv("KEY_PASS")
-                      enableV1Signing true
-                      enableV2Signing true
-                      enableV3Signing true
-                  }
-              }
-              buildTypes {"""
-
-          if "signingConfigs" not in g:
-              g = g.replace("    buildTypes {", signing_block, 1)
-
-          g = g.replace(
-              "        release {\n",
-              "        release {\n            signingConfig signingConfigs.release\n",
-              1,
-          )
 
           with open(gradle_path, "w", encoding="utf-8") as f:
               f.write(g)
@@ -151,7 +128,11 @@ jobs:
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon
+          ./gradlew assembleRelease --no-daemon \
+            -Pandroid.injected.signing.store.file="$PWD/app/xitefit-release.keystore" \
+            -Pandroid.injected.signing.store.password="$KS_PASS" \
+            -Pandroid.injected.signing.key.alias="$KS_ALIAS" \
+            -Pandroid.injected.signing.key.password="$KEY_PASS"
 
       - name: Verify APK Integrity & Signature
         run: |
