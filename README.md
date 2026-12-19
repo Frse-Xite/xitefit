@@ -7,6 +7,10 @@
 
 **XiteFit** adalah proyek **Open Source (MIT License)** aplikasi pemantau kesehatan dan kebugaran lengkap bertema **Dark Cosmic Glassmorphism** yang dikembangkan oleh **XiteHub Developer**. Kontribusi, *issue*, dan *pull request* dari komunitas sangat terbuka.
 
+<p align="center">
+  <img src="./docs/xitefit-preview.png" alt="XiteFit Dark Cosmic Glassmorphism Preview" width="320" />
+</p>
+
 ---
 
 ## Fitur Utama
