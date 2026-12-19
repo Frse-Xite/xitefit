@@ -1,6 +1,6 @@
 # XiteFit — Aplikasi Kesehatan & Kebugaran Glassmorphism
 
-![Version](https://img.shields.io/badge/version-v1.0.0--beta.1%20(Beta%20Batch%201)-60a5fa?style=flat-square)
+![Version](https://img.shields.io/badge/version-v1.0.0--beta.2%20(Beta%20Batch%201)-60a5fa?style=flat-square)
 ![Open Source](https://img.shields.io/badge/Open%20Source-MIT%20License-38bdf8?style=flat-square)
 ![Total Download](https://img.shields.io/github/downloads/Frse-Xite/xitefit/total?label=Total%20Download&style=flat-square&color=818cf8)
 ![Latest Release](https://img.shields.io/github/v/release/Frse-Xite/xitefit?label=Release&style=flat-square&color=64748b)
@@ -12,10 +12,10 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Frse-Xite/xitefit/releases/download/v1.0.0-beta.1/XiteFit-v1.0.0-beta.1-release.apk">
-    <img src="https://img.shields.io/badge/Download_APK_v1.0.0--beta.1-Direct_Download_(3.1_MB)-38bdf8?style=for-the-badge&logo=android&logoColor=ffffff&labelColor=0b1126" alt="Direct Download APK" />
+  <a href="https://github.com/Frse-Xite/xitefit/releases/download/v1.0.0-beta.2/XiteFit-v1.0.0-beta.2-release.apk">
+    <img src="https://img.shields.io/badge/Download_APK_v1.0.0--beta.2-Direct_Download-38bdf8?style=for-the-badge&logo=android&logoColor=ffffff&labelColor=0b1126" alt="Direct Download APK" />
   </a>
-  <a href="https://github.com/Frse-Xite/xitefit/releases/tag/v1.0.0-beta.1">
+  <a href="https://github.com/Frse-Xite/xitefit/releases/tag/v1.0.0-beta.2">
     <img src="https://img.shields.io/badge/Beta_Batch_1-Release_Notes-818cf8?style=for-the-badge&logo=github&logoColor=ffffff&labelColor=0b1126" alt="Release Notes" />
   </a>
 </p>
@@ -47,13 +47,14 @@
 
 Seluruh proses *build* dan penandatanganan APK rilis (`v1/v2/v3` + `zipalign`) dijalankan otomatis oleh **GitHub Actions** setiap kali tag versi baru diterbitkan di repositori ini.
 
-- **Direct Download APK (Beta Batch 1):** [XiteFit-v1.0.0-beta.1-release.apk](https://github.com/Frse-Xite/xitefit/releases/download/v1.0.0-beta.1/XiteFit-v1.0.0-beta.1-release.apk)
+- **Direct Download APK (Beta Batch 1):** [XiteFit-v1.0.0-beta.2-release.apk](https://github.com/Frse-Xite/xitefit/releases/download/v1.0.0-beta.2/XiteFit-v1.0.0-beta.2-release.apk)
 - **Semua Versi & Changelog:** [GitHub Releases](https://github.com/Frse-Xite/xitefit/releases)
 
 ---
 
 ## Riwayat Versi
 
+- **v1.0.0-beta.2 (Beta Batch 1)** — Perbaikan tanda tangan native Android Gradle Plugin (`v1/v2/v3` + alignment Android 11–15) agar APK terinstal mulus di seluruh perangkat Android, plus fitur Cek Update otomatis via GitHub Releases di Pengaturan.
 - **v1.0.0-beta.1 (Beta Batch 1)** — Rilis publik perdana APK Android via GitHub Releases: 100% lokal tanpa login, sensor langkah otomatis, Heart Pts berbasis wearable BLE, Jurnal Aktivitas otomatis, tidur, hidrasi, nutrisi, pelacak siklus lengkap, Mode Berkendara auto-deteksi, Tips fade 4 detik, modal Pengaturan dengan portal dropdown glassmorphism, dan Open Source (MIT License).
 
 ---
